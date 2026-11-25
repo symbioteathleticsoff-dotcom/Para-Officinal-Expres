@@ -1,0 +1,18 @@
+CREATE TABLE IF NOT EXISTS imports (digest TEXT PRIMARY KEY, filename TEXT NOT NULL, imported_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP);
+CREATE TABLE IF NOT EXISTS source_rows (
+  digest TEXT NOT NULL REFERENCES imports(digest), line INTEGER NOT NULL,
+  sku TEXT NOT NULL, name TEXT NOT NULL, PRIMARY KEY(digest,line)
+);
+CREATE TABLE IF NOT EXISTS products (
+  sku TEXT PRIMARY KEY, name TEXT NOT NULL, visible INTEGER NOT NULL CHECK(visible IN (0,1))
+);
+CREATE TABLE IF NOT EXISTS search_names (
+  sku TEXT PRIMARY KEY REFERENCES products(sku), normalized TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS workspaces (
+  token TEXT PRIMARY KEY, revision INTEGER NOT NULL DEFAULT 0, state TEXT NOT NULL DEFAULT '{}'
+);
+CREATE TABLE IF NOT EXISTS simulated_orders (
+  id TEXT PRIMARY KEY, token TEXT NOT NULL REFERENCES workspaces(token), draft_revision INTEGER NOT NULL,
+  lines TEXT NOT NULL, created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, UNIQUE(token,draft_revision)
+);
