@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Para Officinal Express</title>
+<link rel="stylesheet" href="/style.css">
+<script defer src="/app.js"></script>
+</head>
+<body>
+<a class="skip" href="#main">Aller à la commande</a>
+<div class="layout">
+  <aside class="sidebar">
+    <a href="/" class="brand"><span class="brand-mark" aria-hidden="true">✚</span><span>Para Officinal<small>Express</small></span></a>
+    <nav aria-label="Navigation principale">
+      <button data-view="home" aria-current="page"><span aria-hidden="true">＋</span>Nouvelle commande</button>
+      <button data-view="catalog"><span aria-hidden="true">▤</span>Catalogue</button>
+      <button data-view="orders"><span aria-hidden="true">◷</span>Mes commandes</button>
+      <button data-view="lists"><span aria-hidden="true">▣</span>Mes listes</button>
+      <button data-view="favorites"><span aria-hidden="true">☆</span>Favoris</button>
+    </nav>
+    <button class="help" id="help"><span aria-hidden="true">ⓘ</span> Aide</button>
+    <div class="profile"><span class="avatar" aria-hidden="true">PO</span><span>Espace pharmacie<small>Session locale de test</small></span></div>
+  </aside>
+  <div class="workspace">
+    <header class="test-banner"><span aria-hidden="true">●</span> Environnement de test — aucune commande réelle ne sera envoyée.</header>
+    <main id="main">
+      <div class="page-head"><div><p class="breadcrumb">Espace achats <span aria-hidden="true">/</span> <span id="crumb">Nouvelle commande</span></p><h1 id="title">Nouvelle commande</h1><p id="subtitle">Recherchez vos produits ou préparez une commande à partir d’une liste.</p></div></div>
+      <div class="columns">
+        <section id="content" aria-label="Sélection des références">
+          <section id="search-panel" class="search-panel" aria-label="Recherche">
+            <label for="search">Rechercher un produit</label>
+            <div class="search-box"><span class="magnifier" aria-hidden="true"></span><input id="search" type="search" autocomplete="off" maxlength="240" placeholder="Rechercher par nom, marque, référence ou description..." dir="auto"><kbd aria-hidden="true">/</kbd></div>
+            <div class="search-actions"><button id="bulk" class="secondary">☷ &nbsp; Commande par liste</button><button id="voice" class="secondary">♩ &nbsp; Dicter ma commande</button></div>
+          </section>
+          <div class="results-head"><div><h2 id="results-title">Catalogue</h2><p id="results-caption">Chargement du catalogue…</p></div><span id="catalog-count" class="count"></span></div>
+          <div id="results" class="results"></div>
+          <div id="pager"></div>
+        </section>
+        <aside class="cart" aria-labelledby="cart-title">
+          <div class="cart-head"><span class="cart-icon" aria-hidden="true">▣</span><div><h2 id="cart-title">Brouillon de commande</h2><p id="cart-status">Espace de test</p></div></div>
+          <div id="cart-lines"></div>
+          <div id="cart-foot"></div>
+        </aside>
+      </div>
+    </main>
+  </div>
+</div>
+<button id="mobile-cart" class="primary" hidden>Voir le brouillon</button>
+<div id="feedback" role="status" aria-live="polite"></div>
+<dialog id="dialog" aria-labelledby="dialog-title"><div class="dialog-head"><h2 id="dialog-title"></h2><button id="close-dialog" class="icon" aria-label="Fermer">×</button></div><div id="dialog-status" role="status" aria-live="polite"></div><div id="dialog-body"></div></dialog>
+</body>
+</html>
