@@ -2,7 +2,7 @@
 set -eu
 
 mkdir -p .vercel-preview
-cp web/index.html web/app.js web/style.css .vercel-preview/
+cp web/index.html web/app.js web/style.css web/para-officinal-logo.png .vercel-preview/
 if [ -f web/conversation.js ]; then
     cp web/conversation.js .vercel-preview/
 fi

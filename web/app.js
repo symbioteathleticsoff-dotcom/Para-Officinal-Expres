@@ -14,10 +14,11 @@ const button = (label, action, css = 'secondary') => {
 };
 const integer = (value) => /^[0-9]+$/.test(value) && Number(value) >= 1 && Number(value) <= 9999;
 const number = new Intl.NumberFormat('fr-MA');
-const names = {home:'Nouvelle commande',catalog:'Catalogue',orders:'Mes commandes',lists:'Mes listes',favorites:'Favoris'};
+const names = {home:'Nouvelle commande',catalog:'Consultation Produit',orders:'Suivi de commande',promotions:'Promotions',lists:'Mes listes',favorites:'Favoris'};
 const products = new Map();
 let state, view = 'home', offset = 0, request, timer, feedbackTimer, busy = false;
 let currentResults = null, bulkReview = null;
+let browseCatalogue = false;
 
 async function api(path, body, signal) {
   const headers = {};
@@ -155,6 +156,7 @@ function renderCart() {
   const [count,units] = summary(state.cart);
   $('mobile-cart').hidden = false;
   const waiting = state.intentions?.length || 0;
+  $('draft-panel').classList.toggle('has-draft', count + waiting > 0);
   $('mobile-cart').textContent = 'Brouillon · ' + (count + waiting);
   $('cart-status').textContent = 'Brouillon enregistré sur cet appareil';
   $('cart-lines').replaceChildren();
@@ -295,10 +297,17 @@ function paintView() {
   $('pager').replaceChildren();
   $('search-panel').hidden = !searching;
   $('catalog-count').textContent = '';
+  const starting = searching && !$('search').value.trim() && !browseCatalogue;
+  $('catalog-start').hidden = !starting;
+  $('results-head').hidden = starting;
+  results.hidden = starting;
+  if (starting) return;
   if (!searching) {
     $('results-title').textContent = names[view];
     $('results-caption').textContent = '';
-    if (view === 'favorites') {
+    if (view === 'promotions') {
+      results.append(make('p','Aucune promotion disponible.','notice'));
+    } else if (view === 'favorites') {
       for (const sku of state?.favorites || []) results.append(renderProduct(productFor(sku)));
     } else if (view === 'lists') {
       for (const item of state?.lists || []) {
@@ -329,7 +338,7 @@ function paintView() {
   }
   const data = currentResults;
   $('results-title').textContent = $('search').value.trim() ? 'Résultats de recherche' : 'Catalogue';
-  $('results-caption').textContent = 'Prix et disponibilités non renseignés';
+  $('results-caption').textContent = '';
   if (!data) return results.append(make('p','Recherche en cours…','notice'));
   $('catalog-count').textContent = number.format(data.total)+' référence'+(data.total===1?'':'s');
   if (data.status === 'ambiguous') results.append(make('p','Plusieurs références possibles. Vérifiez le format et le SKU avant d’ajouter.','notice warn'));
@@ -345,6 +354,7 @@ function paintView() {
 }
 async function search() {
   request?.abort();
+  if (!$('search').value.trim() && !browseCatalogue) return paintView();
   const controller = new AbortController();
   request = controller;
   currentResults = null;
@@ -366,6 +376,8 @@ function setView(next) {
   if ($('draft-panel').classList.contains('draft-open')) showDraft();
   view = next;
   $('main').classList.toggle('is-conversation',view === 'home');
+  $('main').classList.toggle('is-catalog',view === 'catalog');
+  document.body.classList.toggle('catalog-view',view === 'catalog');
   $('conversation').hidden = view !== 'home';
   $('content').hidden = view === 'home';
   for (const node of document.querySelectorAll('.sidebar [data-view]')) {
@@ -653,7 +665,23 @@ for (const node of document.querySelectorAll('[data-view]')) {
     else setView(node.dataset.view);
   });
 }
+$('account-shortcut').addEventListener('click',() => $('account').click());
+$('order-entry').addEventListener('click',() => {
+  hideSidebar();
+  setView('home');
+  $('message').focus();
+});
+$('theme-switch').addEventListener('click',(event) => {
+  const enabled = document.body.classList.toggle('dark-dashboard');
+  event.currentTarget.setAttribute('aria-checked',String(enabled));
+});
+$('browse-catalog').addEventListener('click',() => {
+  browseCatalogue = true;
+  offset = 0;
+  search();
+});
 $('search').addEventListener('input',() => {
+  browseCatalogue = false;
   request?.abort();
   request = null;
   currentResults = null;

@@ -4,7 +4,8 @@ async (page) => {
   const clicks = (name) => page.getByRole('button',{name,exact:true});
   await page.setViewportSize({width:1440,height:900});
   await page.goto(origin + '/');
-  await clicks('Rechercher').click();
+  await clicks('Consultation Produit').click();
+  await clicks('Parcourir le catalogue').click();
   await check(page.getByText('16.159 références',{exact:true}));
   if (process.env.EXPRESS_WORKSTATION_DESKTOP) await page.screenshot({path:process.env.EXPRESS_WORKSTATION_DESKTOP});
   await page.keyboard.press('/');
@@ -50,7 +51,7 @@ async (page) => {
   try {
     const second = await other.newPage();
     await second.goto(origin + '/');
-    await second.getByRole('button',{name:'Mes commandes',exact:true}).click();
+    await second.getByRole('button',{name:'Suivi de commande',exact:true}).click();
     await second.getByText('Aucun élément enregistré.',{exact:true}).waitFor();
     if (await second.getByText(/SIM-.*Commande simulée/).count()) throw new Error('Workspace leak');
   } finally {

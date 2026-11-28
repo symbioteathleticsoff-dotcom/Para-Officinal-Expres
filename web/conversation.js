@@ -688,7 +688,9 @@ document.addEventListener('DOMContentLoaded',() => {
   });
   $('account').addEventListener('click',() => {
     hideSidebar();
-    const body = openDialog('Compte et réglages');
+    const body = openDialog('Profil');
+    body.append(button('Mes listes',() => { $('dialog').close(); setView('lists'); }),
+      button('Favoris',() => { $('dialog').close(); setView('favorites'); }));
     body.append(make('p','Les conversations sont enregistrées dans cette session locale de test.'));
     if (state?.voice_ordering_enabled) {
       body.append(make('p',state.transcription_ready ? 'Transcription locale configurée.' : 'Transcription locale non configurée.'));

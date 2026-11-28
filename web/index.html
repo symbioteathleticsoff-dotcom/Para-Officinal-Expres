@@ -8,30 +8,37 @@
 <script defer src="/conversation.js"></script>
 <script defer src="/app.js"></script>
 </head>
-<body>
+<body class="workstation">
 <a class="skip" href="#main">Aller à la commande</a>
 <div class="layout">
   <aside class="sidebar" id="sidebar">
-    <a href="/" class="brand"><span class="brand-mark" aria-hidden="true">✚</span><span>Para Officinal<small>Express</small></span></a>
+    <a href="/" class="brand" aria-label="Para Officinal Express">
+      <span class="dashboard-brand-symbol"><img src="/para-officinal-logo.png" alt=""></span>
+      <span class="dashboard-wordmark">PARA OFFICINAL <small>S.A</small><span>VENTE · DISTRIBUTION · SERVICES</span></span>
+    </a>
     <nav aria-label="Navigation principale">
-      <button id="new-conversation" data-view="home" aria-current="page"><span aria-hidden="true">＋</span>Nouvelle commande</button>
-      <button data-view="catalog"><span aria-hidden="true">⌕</span>Rechercher</button>
-      <button data-view="orders"><span aria-hidden="true">◷</span>Mes commandes</button>
-      <button data-view="lists"><span aria-hidden="true">▣</span>Mes listes</button>
-      <button data-view="favorites"><span aria-hidden="true">☆</span>Favoris</button>
+      <button id="account"><svg viewBox="0 0 24 24" aria-hidden="true" fill="currentColor"><circle cx="12" cy="7" r="4"/><path d="M4 21v-2a8 8 0 0 1 16 0v2Z"/></svg>Profil</button>
+      <button id="new-conversation" data-view="home" aria-current="page"><svg viewBox="0 0 24 24" aria-hidden="true" fill="currentColor"><path d="M11 4h2v7h7v2h-7v7h-2v-7H4v-2h7Z"/></svg>Nouvelle commande</button>
+      <button data-view="catalog"><svg viewBox="0 0 24 24" aria-hidden="true" fill="currentColor"><path fill="none" stroke="currentColor" stroke-width="2.4" d="m15.6 15.6 6 6"/><circle fill="none" stroke="currentColor" stroke-width="2.4" cx="10" cy="10" r="6.3"/></svg>Consultation Produit</button>
+      <button id="order-entry"><svg viewBox="0 0 24 24" aria-hidden="true" fill="currentColor"><path d="M1 3h4l1 2h16l-4 9H8L4 5H1Zm8 13h10v2H8a2 2 0 0 1-2-2l1-2Z"/><circle cx="9" cy="21" r="1.7"/><circle cx="18" cy="21" r="1.7"/></svg>Passation de commande</button>
+      <button data-view="orders"><svg viewBox="0 0 24 24" aria-hidden="true" fill="currentColor"><path fill="none" stroke="currentColor" stroke-width="2" d="M12 2a10 10 0 1 0 7.3 3.2M12 6a6 6 0 1 0 4.5 2M12 1v11"/><circle cx="12" cy="12" r="2"/></svg>Suivi de commande</button>
+      <button data-view="promotions"><svg viewBox="0 0 24 24" aria-hidden="true" fill="currentColor"><path d="M3 2h8l11 11a2 2 0 0 1 0 3l-6 6a2 2 0 0 1-3 0L2 11V3a1 1 0 0 1 1-1Zm3 2a1.6 1.6 0 1 0 0 3.2A1.6 1.6 0 0 0 6 4Z" fill-rule="evenodd"/></svg>Promotions</button>
+      <button id="help"><svg viewBox="0 0 24 24" aria-hidden="true" fill="currentColor"><path d="M12 2a9 9 0 0 0-1 18v3l5-4a9 9 0 0 0-4-17Zm0 15a1 1 0 1 1 0-2 1 1 0 0 1 0 2Zm2-5c-.8.6-1 .8-1 1.6h-2c0-1.7.7-2.3 1.6-3 .6-.5 1-1 1-1.6a1.6 1.6 0 0 0-3.2 0h-2a3.6 3.6 0 0 1 7.2 0c0 1.4-.7 2.2-1.6 3Z" fill-rule="evenodd"/></svg>Contacter un conseiller</button>
     </nav>
     <section class="history" aria-label="Conversations">
       <div class="history-heading"><h2>Conversations</h2><button id="archives" aria-label="Conversations archivées">Archives</button></div>
       <div id="history"></div>
     </section>
-    <button class="help" id="help"><span aria-hidden="true">ⓘ</span> Aide</button>
-    <button class="profile" id="account" aria-label="Compte et réglages"><span class="avatar" aria-hidden="true">PO</span><span>Espace pharmacie<small>Session locale de test</small></span></button>
   </aside>
   <div class="workspace">
     <header class="workspace-bar">
       <button id="toggle-sidebar" class="icon" aria-controls="sidebar" aria-label="Afficher ou masquer le menu">☰</button>
-      <span>Para Officinal Express</span>
-      <small>Commandes simulées</small>
+      <div class="dashboard-toolbar">
+        <span class="theme-sun" aria-hidden="true">☀</span>
+        <button id="theme-switch" type="button" role="switch" aria-checked="false" aria-label="Mode sombre"><span></span></button>
+        <span class="theme-moon" aria-hidden="true"></span>
+        <button id="account-shortcut" class="account-shortcut" type="button" aria-label="Ouvrir le profil"><span>PH YOUSSEF</span><span class="avatar" aria-hidden="true">P</span></button>
+      </div>
       <button id="mobile-cart" class="secondary" aria-expanded="false" aria-controls="draft-panel" hidden>Brouillon</button>
     </header>
     <main id="main" class="is-conversation" inert>
@@ -87,10 +94,16 @@
         <section id="content" hidden aria-label="Sélection des références">
           <section id="search-panel" class="search-panel" aria-label="Recherche">
             <label for="search">Rechercher un produit</label>
-            <div class="search-box"><span class="magnifier" aria-hidden="true"></span><input id="search" type="search" autocomplete="off" maxlength="240" placeholder="Rechercher par nom, marque, référence ou description..." dir="auto"><kbd aria-hidden="true">/</kbd></div>
+            <div class="search-box"><span class="magnifier" aria-hidden="true"></span><input id="search" type="search" autocomplete="off" maxlength="240" placeholder="Rechercher un produit (nom, code SKU)…" dir="auto"></div>
             <div class="search-actions"><button id="bulk" class="secondary">☷ &nbsp; Commande par liste</button><button id="voice" class="secondary">♩ &nbsp; Dicter ma commande</button></div>
           </section>
-          <div class="results-head"><div><h2 id="results-title">Catalogue</h2><p id="results-caption">Chargement du catalogue…</p></div><span id="catalog-count" class="count"></span></div>
+          <section id="catalog-start" class="catalog-start" hidden>
+            <h2>Recherchez un produit pour commencer</h2>
+            <button id="browse-catalog" class="catalog-illustration" type="button" aria-label="Parcourir le catalogue">
+              <span class="catalog-bottle" aria-hidden="true"><span>Produit<br>pharma</span></span>
+            </button>
+          </section>
+          <div class="results-head" id="results-head"><div><h2 id="results-title">Catalogue</h2><p id="results-caption">Chargement du catalogue…</p></div><span id="catalog-count" class="count"></span></div>
           <div id="results" class="results"></div>
           <div id="pager"></div>
         </section>

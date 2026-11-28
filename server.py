@@ -28,7 +28,8 @@ from product_identification import identify, refresh_saved_candidates
 from resolution_review import load_review, record_review
 from bulk_confirmation import reviewed_list, sign, verified_bulk
 
-STATIC = {'/': ('index.html', 'text/html'), '/style.css': ('style.css', 'text/css'),
+STATIC = {'/para-officinal-logo.png': ('para-officinal-logo.png', 'image/png'),
+          '/': ('index.html', 'text/html'), '/style.css': ('style.css', 'text/css'),
           '/app.js': ('app.js', 'text/javascript'),
           '/conversation.js': ('conversation.js', 'text/javascript'),
           '/learning.js': ('learning.js', 'text/javascript'),

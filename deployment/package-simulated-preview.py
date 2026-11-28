@@ -44,7 +44,7 @@ def main():
         shutil.copyfile(source, destination / source.name)
     for directory, files in (
         ('migrations', sorted((ROOT / 'migrations').glob('*.sql'))),
-        ('web', [ROOT / 'web' / name for name in ('index.html', 'app.js', 'conversation.js', 'style.css')]),
+        ('web', [ROOT / 'web' / name for name in ('index.html', 'app.js', 'conversation.js', 'style.css', 'para-officinal-logo.png')]),
     ):
         target = destination / directory
         target.mkdir()
