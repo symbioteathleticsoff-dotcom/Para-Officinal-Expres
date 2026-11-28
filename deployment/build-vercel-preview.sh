@@ -7,7 +7,12 @@ if [ -f web/conversation.js ]; then
     cp web/conversation.js .vercel-preview/
 fi
 
-if [ -z "${EXPRESS_PREVIEW_API_ORIGIN:-}" ]; then
+if [ -f preview-photos.json ]; then
+    cp -R catalogue-photo .vercel-preview/
+fi
+
+if [ -z "${EXPRESS_PREVIEW_API_ORIGIN:-}" ] &&
+   { [ "${VERCEL_ENV:-}" != preview ] || [ -z "${TURSO_DATABASE_URL:-}" ]; }; then
     cat > .vercel-preview/index.html <<'HTML'
 <!doctype html>
 <html lang="fr">
@@ -25,4 +30,11 @@ if [ -z "${EXPRESS_PREVIEW_API_ORIGIN:-}" ]; then
 </body>
 </html>
 HTML
+fi
+
+if [ "${VERCEL_ENV:-}" = preview ] &&
+   [ "${EXPRESS_SEED_PREVIEW:-}" = 1 ]; then
+    python3 -B catalogue.py preview-catalogue.csv
+    PYTHONPATH=. python3 -B deployment/seed-vercel-preview.py data/express.sqlite3
+    rm -f data/express.sqlite3 data/express.sqlite3-wal data/express.sqlite3-shm
 fi

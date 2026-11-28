@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="fr">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Revue des photographies</title><link rel="stylesheet" href="/style.css"><script src="/photo-review.js" defer></script></head>
+<body><main class="fixture-review">
+<a href="/">Retour aux achats</a>
+<h1>Revue des photographies</h1>
+<label>Clé de revue <input id="review-key" type="password" autocomplete="off"></label>
+<button id="load" type="button">Charger</button>
+<button id="previous" type="button">Précédent</button>
+<button id="next" type="button">Suivant</button>
+<label>Statut <select id="review-filter">
+<option value="pending">En attente</option>
+<option value="approve">Approuvées</option>
+<option value="reject">Rejetées</option>
+<option value="all">Toutes</option>
+<option value="visual">Attributs des photos publiées</option>
+</select></label>
+<form id="queue-search">
+<label>Famille, produit ou SKU <input id="photo-search" type="search" maxlength="120"></label>
+<label>Cause <select id="review-cause">
+<option value="all">Toutes</option><option value="shared">Photo partagée</option>
+<option value="primary">Image secondaire ou principale incertaine</option>
+<option value="title">Nom de référence à vérifier</option><option value="pack">Coffret ou promotion</option>
+<option value="placeholder">Photo quasi uniforme</option><option value="vector">Illustration SVG</option>
+<option value="pilot_variant">Variante pilote</option><option value="pilot_artifact">Artefacts sur la photo pilote</option>
+<option value="pilot_hold">Autre contrôle pilote</option><option value="thumbnail">Vignette non validée</option>
+<option value="manual">Autre contrôle manuel</option>
+</select></label>
+<button type="submit">Filtrer</button>
+</form>
+<p id="review-status" role="status"></p>
+<label>Association <select id="queue"></select></label>
+<section id="evidence" aria-label="Éléments de vérification"></section>
+<section id="comparison" aria-label="Comparaison des références"></section>
+<form id="decision" hidden>
+<label>Justification <textarea id="reason" required minlength="4" maxlength="300"></textarea></label>
+<button name="approve" type="submit">Approuver la photo</button>
+<button name="reject" type="submit">Rejeter la photo</button>
+<fieldset><legend>Vérifier un attribut visible</legend>
+<label>Partie <select id="visual-part">
+<option value="packaging">Emballage</option><option value="label">Étiquette</option>
+<option value="cap">Bouchon</option><option value="logo">Logo</option>
+<option value="type">Forme du contenant</option></select></label>
+<label>Valeur <select id="visual-value"></select></label>
+<button name="attribute" type="submit">Vérifier cet attribut</button>
+</fieldset>
+</form>
+</main></body></html>

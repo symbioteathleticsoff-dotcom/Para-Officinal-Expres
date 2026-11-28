@@ -4,4 +4,4 @@ Use the loopback test environment and the supplied catalogue export. Preserve SK
 
 Run the import before tests that use the real catalogue. Run `python3 -B -m unittest -v`, `python3 -B benchmark.py` and `node --check web/app.js`. Store local databases and browser artifacts outside Git.
 
-Keep all product selection explicit, including duplicate names and ambiguous results. Review [the architecture](docs/ARCHITECTURE.md) before changing storage or introducing a provider.
+Bulk entry may preselect a sole catalogue match. Require an explicit SKU choice for ambiguous results, including duplicate names, and explicit confirmation before adding any lines to a draft. Review [the architecture](docs/ARCHITECTURE.md) before changing storage or introducing a provider.

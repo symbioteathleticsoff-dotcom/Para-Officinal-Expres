@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Revue des cas · Para Officinal Express</title>
+<link rel="stylesheet" href="/style.css"><script src="/review.js" defer></script>
+</head>
+<body><main class="fixture-review">
+<a href="/">Retour aux achats</a> · <a href="/internal/learning">Revue des connaissances</a>
+<h1>Revue des cas</h1>
+<p>Cas synthétiques du catalogue de test. Les décisions sont conservées dans l’historique.</p>
+<label>Cas <select id="cases"></select></label>
+<article id="evidence"></article>
+<form id="review">
+<h2>Votre décision</h2>
+<label>Clé de revue si configurée <input type="password" name="token" class="field" autocomplete="off"></label>
+<label>Prénom ou identifiant <input name="reviewer" class="field" required maxlength="80"></label>
+<label>Décision <select name="decision">
+<option value="approve">Résultat attendu correct</option>
+<option value="revise">Résultat attendu incorrect</option>
+<option value="ambiguous">Plusieurs produits acceptables</option>
+<option value="clarify">Informations insuffisantes</option>
+<option value="quantity_unclear">Quantité à préciser</option>
+<option value="catalogue_missing">Produit absent du catalogue</option>
+</select></label>
+<label>Interprétation vérifiée <textarea name="meaning" required maxlength="1000"></textarea></label>
+<label>Quantité vérifiée, laisser vide si inconnue <input name="quantity" class="field" type="number" min="1" max="9999"></label>
+<label>SKU acceptables, séparés par des virgules <input name="candidates" class="field"></label>
+<label>Justification <textarea name="notes" required maxlength="1000"></textarea></label>
+<label>Clarification nécessaire <select name="clarification_required">
+<option value="">Non renseigné</option><option value="true">Oui</option><option value="false">Non</option>
+</select></label>
+<label>Caractéristiques vérifiées <textarea name="identifying_attributes" maxlength="500"></textarea></label>
+<label>Autres noms vérifiés, un par ligne <textarea name="aliases" maxlength="1000"></textarea></label>
+<p>Les autres noms exigent une seule référence et une identification sans clarification. Ils restent en revue avant usage dans la recherche.</p>
+<button type="submit" class="primary">Enregistrer la décision</button>
+</form>
+<p id="review-status" role="status"></p>
+<section id="history"></section>
+</main></body></html>

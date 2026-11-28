@@ -5,29 +5,86 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Para Officinal Express</title>
 <link rel="stylesheet" href="/style.css">
+<script defer src="/conversation.js"></script>
 <script defer src="/app.js"></script>
 </head>
 <body>
 <a class="skip" href="#main">Aller à la commande</a>
 <div class="layout">
-  <aside class="sidebar">
+  <aside class="sidebar" id="sidebar">
     <a href="/" class="brand"><span class="brand-mark" aria-hidden="true">✚</span><span>Para Officinal<small>Express</small></span></a>
     <nav aria-label="Navigation principale">
-      <button data-view="home" aria-current="page"><span aria-hidden="true">＋</span>Nouvelle commande</button>
-      <button data-view="catalog"><span aria-hidden="true">▤</span>Catalogue</button>
+      <button id="new-conversation" data-view="home" aria-current="page"><span aria-hidden="true">＋</span>Nouvelle commande</button>
+      <button data-view="catalog"><span aria-hidden="true">⌕</span>Rechercher</button>
       <button data-view="orders"><span aria-hidden="true">◷</span>Mes commandes</button>
       <button data-view="lists"><span aria-hidden="true">▣</span>Mes listes</button>
       <button data-view="favorites"><span aria-hidden="true">☆</span>Favoris</button>
     </nav>
+    <section class="history" aria-label="Conversations">
+      <div class="history-heading"><h2>Conversations</h2><button id="archives" aria-label="Conversations archivées">Archives</button></div>
+      <div id="history"></div>
+    </section>
     <button class="help" id="help"><span aria-hidden="true">ⓘ</span> Aide</button>
-    <div class="profile"><span class="avatar" aria-hidden="true">PO</span><span>Espace pharmacie<small>Session locale de test</small></span></div>
+    <button class="profile" id="account" aria-label="Compte et réglages"><span class="avatar" aria-hidden="true">PO</span><span>Espace pharmacie<small>Session locale de test</small></span></button>
   </aside>
   <div class="workspace">
-    <header class="test-banner"><span aria-hidden="true">●</span> Environnement de test — aucune commande réelle ne sera envoyée.</header>
-    <main id="main">
+    <header class="workspace-bar">
+      <button id="toggle-sidebar" class="icon" aria-controls="sidebar" aria-label="Afficher ou masquer le menu">☰</button>
+      <span>Para Officinal Express</span>
+      <small>Commandes simulées</small>
+      <button id="mobile-cart" class="secondary" aria-expanded="false" aria-controls="draft-panel" hidden>Brouillon</button>
+    </header>
+    <main id="main" class="is-conversation" inert>
       <div class="page-head"><div><p class="breadcrumb">Espace achats <span aria-hidden="true">/</span> <span id="crumb">Nouvelle commande</span></p><h1 id="title">Nouvelle commande</h1><p id="subtitle">Recherchez vos produits ou préparez une commande à partir d’une liste.</p></div></div>
       <div class="columns">
-        <section id="content" aria-label="Sélection des références">
+        <section id="conversation" aria-label="Conversation de commande">
+          <div class="conversation-head">
+            <h1 id="conversation-title">Nouvelle commande</h1>
+            <button id="conversation-options" class="icon" aria-label="Options de la conversation">⋯</button>
+          </div>
+          <div id="transcript" tabindex="0" aria-label="Messages">
+            <div id="welcome">
+              <span class="brand-mark" aria-hidden="true">✚</span>
+              <h2>Que souhaitez-vous commander&nbsp;?</h2>
+              <p>Écrivez votre commande, en français ou en darija.</p>
+              <div class="quick-actions">
+                <button class="secondary" id="dictate" hidden>Dicter ma liste</button>
+              </div>
+            </div>
+            <div id="messages" role="log" aria-live="polite"></div>
+          </div>
+          <div class="compose-area">
+            <div id="audio-preview" hidden></div>
+            <details id="ordering-tip" class="ordering-tip">
+              <summary>
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M9 18h6m-5 4h4M8 14a6 6 0 1 1 8 0c-.7.7-1 1.4-1 2h-6c0-.6-.3-1.3-1-2Z"/>
+                </svg>
+                <span>Astuce pour une commande plus précise</span>
+              </summary>
+              <div class="ordering-tip-content">
+                <p>Indiquez le nom de chaque produit suivi de la quantité souhaitée.</p>
+                <p><strong>Produit - Quantité, Produit - Quantité</strong></p>
+                <p>Exemple : <span id="ordering-example">Novobac - 10, Cystiphane lotion - 5, Uriage huile lavante 1L - 8</span></p>
+                <p>Vous pouvez aussi saisir un produit par ligne.</p>
+                <button id="insert-ordering-example" type="button" class="subtle">Utiliser cet exemple</button>
+              </div>
+            </details>
+            <form id="composer">
+              <label class="visually-hidden" for="message">Votre message</label>
+              <textarea id="message" rows="1" placeholder="Écrivez votre commande…" dir="auto"></textarea>
+              <div class="compose-tools">
+                <button type="button" id="chat-bulk" class="subtle">Commande par liste</button>
+                <button type="button" id="record" class="icon" aria-label="Enregistrer un message vocal" hidden>
+                  <span class="mic-symbol" aria-hidden="true"></span>
+                </button>
+                <button id="send" class="primary" type="submit" aria-label="Envoyer le message">↑</button>
+              </div>
+            </form>
+            <p id="compose-status" role="status"></p>
+          </div>
+        </section>
+        <section id="content" hidden aria-label="Sélection des références">
           <section id="search-panel" class="search-panel" aria-label="Recherche">
             <label for="search">Rechercher un produit</label>
             <div class="search-box"><span class="magnifier" aria-hidden="true"></span><input id="search" type="search" autocomplete="off" maxlength="240" placeholder="Rechercher par nom, marque, référence ou description..." dir="auto"><kbd aria-hidden="true">/</kbd></div>
@@ -37,16 +94,18 @@
           <div id="results" class="results"></div>
           <div id="pager"></div>
         </section>
-        <aside class="cart" aria-labelledby="cart-title">
-          <div class="cart-head"><span class="cart-icon" aria-hidden="true">▣</span><div><h2 id="cart-title">Brouillon de commande</h2><p id="cart-status">Espace de test</p></div></div>
-          <div id="cart-lines"></div>
+        <aside class="cart" id="draft-panel" aria-labelledby="cart-title">
+          <div class="visually-hidden"><h2 id="cart-title">Brouillon de commande</h2><p id="cart-status" role="status">Espace de test</p></div>
+          <div class="draft-content">
+            <div id="cart-lines"></div>
+            <div id="intentions"></div>
+          </div>
           <div id="cart-foot"></div>
         </aside>
       </div>
     </main>
   </div>
 </div>
-<button id="mobile-cart" class="primary" hidden>Voir le brouillon</button>
 <div id="feedback" role="status" aria-live="polite"></div>
 <dialog id="dialog" aria-labelledby="dialog-title"><div class="dialog-head"><h2 id="dialog-title"></h2><button id="close-dialog" class="icon" aria-label="Fermer">×</button></div><div id="dialog-status" role="status" aria-live="polite"></div><div id="dialog-body"></div></dialog>
 </body>

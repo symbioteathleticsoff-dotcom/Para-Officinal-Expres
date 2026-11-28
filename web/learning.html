@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Revue des connaissances · Para Officinal Express</title>
+<link rel="stylesheet" href="/style.css">
+<script src="/learning.js" defer></script>
+</head>
+<body><main class="fixture-review">
+<nav aria-label="Outils internes"><a href="/internal/fixture-review">Revue des cas</a> · <a href="/internal/ai-usage">Usage IA</a></nav>
+<h1>Revue des connaissances</h1>
+<form id="review-login">
+<label>Clé de revue <input name="token" type="password" class="field" autocomplete="off" required></label>
+<button class="primary">Ouvrir la revue</button>
+</form>
+<p id="learning-status" role="status"></p>
+<div id="learning-content" hidden>
+<section aria-labelledby="knowledge-summary">
+<h2 id="knowledge-summary">Suivi</h2>
+<ul id="learning-metrics"></ul>
+</section>
+<details>
+<summary>Proposer une règle globale</summary>
+<form id="rule-proposal">
+<label>Type <select name="kind"><option value="alias">Alias</option><option value="description">Description vérifiée</option><option value="operation">Opération de quantité</option></select></label>
+<label>Expression sans quantité <input class="field" name="expression" required maxlength="100"></label>
+<label id="target-label">SKU <input class="field" name="target" required></label>
+<label>Source indépendante et vérifiable <textarea name="evidence" required minlength="8" maxlength="300"></textarea></label>
+<button class="primary">Proposer</button>
+</form>
+</details>
+<details>
+<summary>Importer les alias d’un cas revu</summary>
+<form id="fixture-import">
+<label>Identifiant du cas <input class="field" name="case" required></label>
+<button class="secondary">Importer pour revue</button>
+</form>
+</details>
+<section aria-labelledby="pending-rules">
+<h2 id="pending-rules">Règles et décisions</h2>
+<div id="learning-records"></div>
+</section>
+</div>
+</main></body>
+</html>

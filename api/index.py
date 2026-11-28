@@ -1,0 +1,84 @@
+from contextlib import closing
+from functools import lru_cache
+import sqlite3
+import hmac
+import json
+import os
+from types import SimpleNamespace
+from urllib.parse import parse_qsl, urlencode, urlsplit
+
+from catalogue import ROOT, Search
+from hosted_storage import Connection
+from interpretation_provider import ProviderConfig
+from server import Handler, configure_server
+from visual_catalogue import title_hash
+
+
+ROUTES = frozenset({'workspace', 'search', 'conversations', 'message',
+                    'interpret', 'intentions', 'confirm'})
+
+
+@lru_cache(maxsize=1)
+def hosted_server():
+    with closing(Connection()) as database:
+        index = Search(database.execute(
+            'SELECT sku,name,normalized FROM products JOIN search_names USING(sku) '
+            'WHERE visible=1 ORDER BY sku').fetchall())
+    if not index.products:
+        raise RuntimeError('The test catalogue is empty')
+    state = SimpleNamespace()
+    configure_server(state, index, ProviderConfig('deterministic'))
+    manifest = ROOT / 'preview-photos.json'
+    if manifest.is_file():
+        state.photo_by_sku = {
+            sku: digest for sku, (name_hash, digest) in json.loads(manifest.read_text()).items()
+            if sku in index.products and title_hash(index.products[sku]['name']) == name_hash
+        }
+    stock_manifest = ROOT / 'preview-stock.json'
+    if stock_manifest.is_file():
+        state.stock_by_sku = {
+            sku: {'stock': stock, 'regular_price_centimes': price}
+            for sku, (name_hash, stock, price) in json.loads(stock_manifest.read_text()).items()
+            if sku in index.products and title_hash(index.products[sku]['name']) == name_hash
+        }
+    state.review_signing_key = hmac.digest(os.environ['TURSO_AUTH_TOKEN'].encode(),
+                                         b'para-officinal-bulk-review', 'sha256')
+    return state
+
+
+class handler(Handler):
+    request_scheme = 'https'
+    connect_database = Connection
+
+    def allowed_host(self):
+        return self.headers.get('Host') in {
+            os.environ.get('VERCEL_URL'),
+            os.environ.get('VERCEL_BRANCH_URL'),
+            os.environ.get('VERCEL_PROJECT_PRODUCTION_URL'),
+        }
+
+    def dispatch(self, method):
+        url = urlsplit(self.path)
+        if url.path in {'/api/index', '/api/index.py'}:
+            parameters = dict(parse_qsl(url.query, keep_blank_values=True))
+            route = parameters.pop('expressRoute', '')
+            self.path = '/api/' + route + '?' + urlencode(parameters)
+        else:
+            route = url.path.removeprefix('/api/')
+        if route not in ROUTES:
+            return self.reply(404, {'error': 'Page introuvable.'})
+        if not self.allowed_host():
+            return self.reply(403, {'error': 'Accès refusé.'})
+        if os.environ.get('VERCEL_ENV') != 'preview':
+            return self.reply(503, {'error': 'Service de test indisponible.'})
+        try:
+            self.server = hosted_server()
+        except (OSError, RuntimeError, ValueError, KeyError, sqlite3.Error):
+            return self.reply(503, {'error': 'Service de test indisponible.'})
+        method(self)
+
+    def do_GET(self):
+        self.dispatch(Handler.do_GET)
+
+    def do_POST(self):
+        self.dispatch(Handler.do_POST)

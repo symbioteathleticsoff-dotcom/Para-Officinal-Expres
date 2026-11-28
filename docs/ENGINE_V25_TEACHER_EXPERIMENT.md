@@ -1,0 +1,22 @@
+# V2.5 controlled teacher-to-local experiment
+
+The teacher packet contains up to 20 reproducible local failures with an exact historical fixture projection checked against the frozen catalogue. These are historical development examples. An independent employee must verify the intended interpretation before any knowledge proposal can advance. The fixture projection and internal hypotheses stay in the private reviewer packet. The model packet contains a request, a focus expression and a source-grounded interpretation task. It carries no expected SKU, quantity answer, account identifier or customer contact information.
+
+## Proposed pilot configuration
+
+- Model snapshot `gpt-5.4-mini-2026-03-17` through the Responses API. Standard service tier, low reasoning, strict structured output, no tools, no stored response, no retry. Verify the snapshot and prices again before an approved run. The published standard text rates are $0.75 per million input tokens and $4.50 per million output tokens. [Official model documentation](https://developers.openai.com/api/docs/models/gpt-5.4-mini)
+- Maximum 20 calls, one per request. Before dispatch, reserve capacity for at most 2,000 input and 600 billable output tokens per call, including reasoning. Reject oversized prompts and cap output. Use actual usage for reconciliation. An unknown usage result consumes the full reservation. Stop at the first exhausted limit.
+- Estimated $0.0495 for 1,200 input and 350 output tokens on average. Maximum modeled cost $0.084 at the token caps, or $0.0924 with a 10% regional uplift. Proposed hard budget **$0.10** including any approved regional uplift. Abort before dispatch if the validated price or configuration exceeds the reservation. Separate authorization is required. No calls were made.
+
+The only permitted response is linguistic evidence in a constrained JSON object. Require case ID, exact source offsets and wording, normalized meaning, one of `add`, `set`, `increase`, `decrease`, `replace`, `cancel`, `exclude`, `segment`, `abstain`, and any count, target or scope as independently usable source spans. Include which tokens distinguish counts from sizes and conditions. Include a declarative candidate pattern with typed slots and failures that should cause abstention. The format allows null or empty values when an interpretation is unsupported. No executable code or catalogue mutation is part of the response.
+
+## Verification, activation and rollback
+
+1. Seal the packet, baseline results, teacher configuration and a distinct transfer set. Keep hidden transfer answers with the reviewer. Collect consented employee-reviewed examples where available.
+2. Validate source spans and schema before human review. Reject unexplained inferred counts, changed constraints, contradictory targets and proposals that merely reproduce a sentence. Compare with the sealed fixture, and require independent verification of the wording and interpretation. Record negative cases and conflicting evidence.
+3. Create a pending proposal with original expression, normalized meaning, declarative pattern, operation and product constraints, catalogue and interpreter versions, verification provenance, conflicts, scope and rollback ID. The prepared reviewer packet includes these fields or explicitly empty fields awaiting the relevant evidence. A model response cannot activate a proposal.
+4. In an isolated local database, use the existing review lifecycle for supported knowledge types. A new operation grammar class requires deterministic interpreter support, separate review and safety tests before activation. Approved scope applies only to its own customer unless global applicability has independent evidence.
+5. With all external calls disabled, compare fresh variations by customer, wording, brand, count, target and explicit constraints. Include negative controls with two plausible targets, conditionals, sizes instead of counts, contradictory edits, and unreviewed scope. Report exact repeats separately from held-out generalization and false automatic choices. Measure actual provider-call avoidance only under a defined previously eligible policy.
+6. Deactivate the learned rule and verify the same provider-off probes return to baseline or pending. Archive the reversible rule version, approver, fixtures, and results without customer-identifying content.
+
+The protocol is prepared. Teacher output, independent review, proposed rule activation and measured local transfer are pending.

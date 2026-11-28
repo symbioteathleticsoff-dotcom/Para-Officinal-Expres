@@ -1,6 +1,6 @@
 # Design system
 
-The procurement workspace uses a persistent navy navigation rail, a wide mint search surface and a parallel draft on desktop. At narrow widths, the rails stack, navigation scrolls horizontally and a fixed draft shortcut leads directly to editable quantities.
+The conversational workspace pairs a collapsible navy navigation rail with a white transcript and a live draft. The transcript scrolls above the always-visible composer. On mobile, navigation and the draft open from the header, leaving the transcript and microphone available in the main view. Catalogue search retains its mint search surface.
 
 | Token | Value |
 |---|---|
