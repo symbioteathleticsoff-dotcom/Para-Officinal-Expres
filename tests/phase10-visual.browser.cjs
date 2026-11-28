@@ -8,7 +8,7 @@ async function check(browser, viewport) {
   page.on('pageerror', error => errors.push(error.message));
   await page.goto(process.env.EXPRESS_URL || 'http://127.0.0.1:8012');
   await page.waitForFunction(() => sessionStorage.getItem('express-conversation') && !document.querySelector('main').inert);
-  const message = page.getByRole('textbox', { name: 'Votre message' });
+  const message = page.getByRole('textbox', { name: 'Votre commande' });
   const workspace = () => page.evaluate(() => api('workspace'));
   async function send(text) {
     await message.fill(text);

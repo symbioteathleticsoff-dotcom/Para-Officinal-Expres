@@ -78,14 +78,18 @@
               </div>
             </details>
             <form id="composer">
-              <label class="visually-hidden" for="message">Votre message</label>
+              <label class="visually-hidden" for="message">Votre commande</label>
               <textarea id="message" rows="1" placeholder="Écrivez votre commande…" dir="auto"></textarea>
               <div class="compose-tools">
-                <button type="button" id="chat-bulk" class="subtle">Commande par liste</button>
                 <button type="button" id="record" class="icon" aria-label="Enregistrer un message vocal" hidden>
                   <span class="mic-symbol" aria-hidden="true"></span>
                 </button>
-                <button id="send" class="primary" type="submit" aria-label="Envoyer le message">↑</button>
+                <button id="send" class="primary" type="submit" aria-label="Envoyer le message" disabled>
+                  <span class="visually-hidden" id="send-label">Envoyer</span>
+                  <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M12 19V5m-6 6 6-6 6 6"/>
+                  </svg>
+                </button>
               </div>
             </form>
             <p id="compose-status" role="status"></p>
@@ -95,7 +99,7 @@
           <section id="search-panel" class="search-panel" aria-label="Recherche">
             <label for="search">Rechercher un produit</label>
             <div class="search-box"><span class="magnifier" aria-hidden="true"></span><input id="search" type="search" autocomplete="off" maxlength="240" placeholder="Rechercher un produit (nom, code SKU)…" dir="auto"></div>
-            <div class="search-actions"><button id="bulk" class="secondary">☷ &nbsp; Commande par liste</button><button id="voice" class="secondary">♩ &nbsp; Dicter ma commande</button></div>
+            <div class="search-actions"><button id="voice" class="secondary">♩ &nbsp; Dicter ma commande</button></div>
           </section>
           <section id="catalog-start" class="catalog-start" hidden>
             <h2>Recherchez un produit pour commencer</h2>

@@ -11,7 +11,7 @@ async function main() {
       page.setDefaultTimeout(12000);
       await page.goto(process.env.EXPRESS_URL || 'http://127.0.0.1:8009');
       await page.waitForFunction(() => sessionStorage.getItem('express-conversation') && !document.querySelector('main').inert);
-      const message = page.getByRole('textbox', { name: 'Votre message' });
+      const message = page.getByRole('textbox', { name: 'Votre commande' });
       const workspace = () => page.evaluate(() => api('workspace'));
       async function send(text) {
         await message.fill(text);

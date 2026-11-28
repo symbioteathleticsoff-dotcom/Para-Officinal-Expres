@@ -12,7 +12,7 @@ async function main() {
     page.on('pageerror',(error) => errors.push(error.message));
     await page.goto(base);
     await page.getByRole('heading',{name:'Que souhaitez-vous commander ?'}).waitFor();
-    const message = page.getByRole('textbox',{name:'Votre message'});
+    const message = page.getByRole('textbox',{name:'Votre commande'});
     const getWorkspace = () => page.evaluate(() => api('workspace'));
     await page.waitForFunction(() => sessionStorage.getItem('express-conversation') && !document.querySelector('main').inert);
     if (process.env.EXPRESS_DESKTOP_SCREENSHOT) await page.screenshot({path:process.env.EXPRESS_DESKTOP_SCREENSHOT});

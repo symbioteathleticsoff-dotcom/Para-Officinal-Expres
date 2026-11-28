@@ -25,7 +25,7 @@ async function main() {
 
     const customer = await browser.newPage();
     await customer.goto(origin);
-    const message = customer.getByLabel('Votre message');
+    const message = customer.getByLabel('Votre commande');
     await message.fill('3tini 12 sabon nvobkk');
     await message.press('Enter');
     await customer.locator('.intention-status').filter({hasText:'Identifiée'}).waitFor();

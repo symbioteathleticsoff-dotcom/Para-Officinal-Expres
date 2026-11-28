@@ -208,6 +208,7 @@ function resizeMessage() {
   field.rows = Math.min(7,Math.max(1,field.value.split('\n').reduce(
     (lines,text) => lines + Math.max(1,Math.ceil(text.length / 70)),0
   )));
+  $('send').disabled = field.readOnly || !field.value.trim();
 }
 
 async function sendMessage(event) {
@@ -222,6 +223,8 @@ async function sendMessage(event) {
   busy = true;
   field.readOnly = true;
   $('send').disabled = true;
+  $('composer').setAttribute('aria-busy','true');
+  $('send-label').textContent = 'Envoi…';
   $('compose-status').textContent = 'Lecture de votre message…';
   const key = retryMessage?.text === text ? retryMessage.key : crypto.randomUUID().replaceAll('-','');
   retryMessage = {text,key};
@@ -252,7 +255,9 @@ async function sendMessage(event) {
       : error.message + ' Votre texte est toujours disponible.';
   } finally {
     field.readOnly = false;
-    $('send').disabled = false;
+    $('composer').removeAttribute('aria-busy');
+    $('send-label').textContent = 'Envoyer';
+    resizeMessage();
     busy = false;
     if (view === 'home') field.focus();
   }
@@ -666,7 +671,6 @@ document.addEventListener('DOMContentLoaded',() => {
   });
   $('record').addEventListener('click',startAudio);
   $('dictate').addEventListener('click',startAudio);
-  $('chat-bulk').addEventListener('click',() => bulkDialog());
   $('toggle-sidebar').addEventListener('click',() => {
     const mobile = matchMedia('(max-width: 900px)').matches;
     const expanded = mobile ? $('sidebar').classList.toggle('sidebar-open') :

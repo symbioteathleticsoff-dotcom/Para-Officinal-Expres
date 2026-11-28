@@ -8,7 +8,7 @@ async function verify(browser, viewport) {
   page.on('pageerror',error => errors.push(error.message));
   await page.goto(process.env.EXPRESS_URL || 'http://127.0.0.1:8017');
   await page.waitForFunction(() => sessionStorage.getItem('express-conversation') && !document.querySelector('main').inert);
-  await page.getByRole('textbox',{name:'Votre message'}).fill('Bghit 5 CeraVe khder.');
+  await page.getByRole('textbox',{name:'Votre commande'}).fill('Bghit 5 CeraVe khder.');
   await page.getByRole('button',{name:'Envoyer le message'}).click();
   const chat = page.locator('.turn.assistant').filter({hasText:'Vérifiez les caractéristiques visuelles'});
   await chat.locator('img.catalogue-photo').first().waitFor();

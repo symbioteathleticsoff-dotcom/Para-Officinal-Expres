@@ -198,7 +198,7 @@ function renderCart() {
   }
   $('cart-lines').append(list);
   if (state.bulk || state.bulk_notes?.length) {
-    const bulk = button('Reprendre la commande par liste',() => bulkDialog(),'subtle');
+    const bulk = button('Reprendre la liste en cours',() => bulkDialog(),'subtle');
     $('cart-lines').append(bulk);
   }
   const foot = make('div',undefined,'cart-footer');
@@ -405,7 +405,7 @@ function cataloguePhoto(product, size = 96) {
 
 function bulkDialog() {
   if (!state || !conversationId || busy) return;
-  const body = openDialog('Commande par liste');
+  const body = openDialog('Liste en cours');
   const label = make('label','Produits et quantités en français ou en darija');
   label.htmlFor = 'bulk-text';
   const input = make('textarea');
@@ -709,7 +709,6 @@ document.addEventListener('keydown',(event) => {
   }
 });
 $('close-dialog').addEventListener('click',() => $('dialog').close());
-$('bulk').addEventListener('click',() => bulkDialog());
 $('voice').addEventListener('click',() => { setView('home'); startAudio(); });
 $('help').addEventListener('click',() => {
   const body = openDialog('Aide à la commande');
