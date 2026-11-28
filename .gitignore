@@ -3,3 +3,5 @@ __pycache__/
 .playwright-cli/
 output/
 .env
+.vercel-preview/
+.vercel/
