@@ -286,8 +286,6 @@ async function changeIntentions(action, choices) {
         }
       }
       state.undo_available = updated.undo_available;
-      const undo = $('undo-draft');
-      if (undo) undo.hidden = !state.undo_available;
     } else {
       applyWorkspace(updated);
     }

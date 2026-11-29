@@ -212,12 +212,7 @@ function renderCart() {
   review.setAttribute('aria-describedby','confirmation-summary');
   const hasRetired = Object.keys(state.cart).some((sku) => productFor(sku).retired);
   review.disabled = hasRetired || (!count && !state.intentions?.some((row) => row.items.length));
-  const undo = button('Annuler la dernière modification',async () => {
-    if (await changeIntentions('undo',[])) notify('Modification annulée.');
-  },'subtle');
-  undo.id = 'undo-draft';
-  undo.hidden = !state.undo_available;
-  foot.append(totals,review,undo);
+  foot.append(totals,review);
   $('cart-foot').replaceChildren(foot);
   renderIntentions();
 }
