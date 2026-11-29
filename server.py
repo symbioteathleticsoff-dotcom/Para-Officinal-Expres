@@ -3,6 +3,7 @@ from collections import Counter, deque
 from contextlib import closing
 from hashlib import sha256
 from http.cookies import SimpleCookie
+from pathlib import Path
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
 import os
@@ -783,6 +784,14 @@ class Handler(BaseHTTPRequestHandler):
     def log_message(self, *args):
         return
 
+def load_stock_snapshot(path, products):
+    return {
+        sku: {'stock': stock, 'regular_price_centimes': price}
+        for sku, (name_hash, stock, price) in json.loads(path.read_text()).items()
+        if sku in products and visual_catalogue.title_hash(products[sku]['name']) == name_hash
+    }
+
+
 def configure_server(server, index, interpretation_config):
     server.rate_limit = LocalRateLimit()
     server.transcriber = LocalTranscriber(
@@ -813,6 +822,8 @@ def configure_server(server, index, interpretation_config):
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument('--port', type=int, default=8000)
+    parser.add_argument('--stock-snapshot', type=Path,
+                        default=ROOT / 'data' / 'stock-snapshot.json')
     args = parser.parse_args()
     interpretation_config = ProviderConfig.from_environment()
     migrate()
@@ -820,6 +831,8 @@ def main():
     index = Search.load()
     with ThreadingHTTPServer(('127.0.0.1', args.port), Handler) as server:
         configure_server(server, index, interpretation_config)
+        if args.stock_snapshot.is_file():
+            server.stock_by_sku = load_stock_snapshot(args.stock_snapshot, index.products)
         if server.structured_orders:
             server.daemon_threads = False
         server.allowed_hosts = {f'{host}:{args.port}' for host in ('127.0.0.1','localhost')}

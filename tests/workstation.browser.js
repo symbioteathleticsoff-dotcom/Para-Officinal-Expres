@@ -18,9 +18,9 @@ async (page) => {
   if (!(await quantity.evaluate((el) => el === document.activeElement))) throw new Error('Quantity shortcut');
   await quantity.fill('4');
   await clicks('Ajouter la référence 630').click();
-  await check(page.getByText(/À valider.*4 unités/));
+  await check(page.getByText(/1 produit · Qté 4 · Total/));
   await page.reload();
-  await check(page.getByText(/À valider.*4 unités/));
+  await check(page.getByText(/1 produit · Qté 4 · Total/));
   if (await clicks('Enregistrer comme liste').count()) throw new Error('Unexpected save-list button');
   await page.locator('#new-conversation').click();
   await page.getByRole('button',{name:/Commande par liste/}).click();

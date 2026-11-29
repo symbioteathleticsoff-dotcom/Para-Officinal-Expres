@@ -10,7 +10,7 @@ from urllib.parse import parse_qsl, urlencode, urlsplit
 from catalogue import ROOT, Search
 from hosted_storage import Connection
 from interpretation_provider import ProviderConfig
-from server import Handler, configure_server
+from server import Handler, configure_server, load_stock_snapshot
 from visual_catalogue import title_hash
 
 
@@ -36,11 +36,7 @@ def hosted_server():
         }
     stock_manifest = ROOT / 'preview-stock.json'
     if stock_manifest.is_file():
-        state.stock_by_sku = {
-            sku: {'stock': stock, 'regular_price_centimes': price}
-            for sku, (name_hash, stock, price) in json.loads(stock_manifest.read_text()).items()
-            if sku in index.products and title_hash(index.products[sku]['name']) == name_hash
-        }
+        state.stock_by_sku = load_stock_snapshot(stock_manifest, index.products)
     state.review_signing_key = hmac.digest(os.environ['TURSO_AUTH_TOKEN'].encode(),
                                          b'para-officinal-bulk-review', 'sha256')
     return state
@@ -69,7 +65,10 @@ class handler(Handler):
             return self.reply(404, {'error': 'Page introuvable.'})
         if not self.allowed_host():
             return self.reply(403, {'error': 'Accès refusé.'})
-        if os.environ.get('VERCEL_ENV') != 'preview':
+        environment = os.environ.get('VERCEL_ENV')
+        production_simulator = (environment == 'production'
+                                and os.environ.get('EXPRESS_PRODUCTION_SIMULATOR') == '1')
+        if environment != 'preview' and not production_simulator:
             return self.reply(503, {'error': 'Service de test indisponible.'})
         try:
             self.server = hosted_server()

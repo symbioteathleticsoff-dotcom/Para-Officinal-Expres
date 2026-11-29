@@ -235,8 +235,16 @@ function reviewOrder() {
 function showConfirmationSummary(button, description, cart, pending, blocked = false) {
   const [references, units] = summary(cart);
   const count = (value, noun) => number.format(value)+' '+noun+(value === 1 ? '' : 's');
+  let total = 0;
+  let missingPrice = false;
+  for (const [sku, quantity] of Object.entries(cart)) {
+    const price = productFor(sku).regular_price_centimes;
+    if (Number.isSafeInteger(price)) total += price * quantity;
+    else missingPrice = true;
+  }
+  const price = missingPrice ? 'non disponible' : madPrice.format(total / 100);
   const order = references
-    ? 'À valider · '+count(references,'référence')+', '+count(units,'unité')
+    ? count(references,'produit')+' · Qté '+number.format(units)+' · Total '+price
     : 'Choisissez au moins une référence.';
   description.textContent = order + (pending ? ' · '+count(pending,'demande')+' en attente' : '');
   button.disabled = blocked || !references || references > 300 ||

@@ -408,8 +408,7 @@ function renderIntentions() {
     actions.append(quantity,saveQuantity,button('Retirer',() => changeIntentions('remove',[{id:row.id}]),'subtle'));
     if (enabled) {
       actions.append(button(row.items.length > 1 ? 'Aucun de ces produits' : 'Chercher',
-        () => searchIntention(row),'subtle'),
-        button('Réidentifier',() => changeIntentions('reidentify',[{id:row.id}]),'subtle'));
+        () => searchIntention(row),'subtle'));
     }
     item.append(title,make('small',status,'intention-status'));
     if (row.items.length === 1 && !showOptionPhotos) {
