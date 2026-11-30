@@ -800,7 +800,7 @@ def configure_server(server, index, interpretation_config):
     )
     server.index = index
     server.review_signing_key = secrets.token_bytes(32)
-    server.voice_ordering_enabled = os.getenv('EXPRESS_TEST_VOICE_ORDERING') == '1'
+    server.voice_ordering_enabled = os.getenv('EXPRESS_TEST_VOICE_ORDERING', '1') == '1'
     server.structured_orders = os.getenv('EXPRESS_STRUCTURED_ORDERS') == '1'
     server.photo_lock = Lock()
     server.photo_stamp = None

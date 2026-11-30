@@ -587,7 +587,7 @@ function finishAudio() {
 
 async function transcribeClip() {
   const active = clip;
-  if (!active || transcription) return;
+  if (!active || transcription || !state?.transcription_ready) return;
   const controller = new AbortController();
   transcription = controller;
   renderAudio();
@@ -632,13 +632,15 @@ function renderAudio() {
     target.append(button('Annuler',stopAudio,'subtle'));
   } else if (clip) {
     target.append(audioPlayer(clip.url),make('span',duration(clip.seconds)));
-    if (!state?.transcription_ready && !clip.attached) {
-      target.append(make('small','Transcription locale non configurée. Vous pouvez saisir le texte.'));
-    }
     if (!clip.attached) {
-      const transcribe = button('Transcrire',transcribeClip);
-      transcribe.disabled = Boolean(transcription);
-      target.append(transcribe,button('Saisir le texte',() => {
+      if (state?.transcription_ready) {
+        const transcribe = button('Transcrire',transcribeClip);
+        transcribe.disabled = Boolean(transcription);
+        target.append(transcribe);
+      } else {
+        target.append(make('small','Saisissez le texte pour envoyer votre commande avec l’enregistrement.'));
+      }
+      target.append(button('Saisir le texte',() => {
         clip.attached = true;
         renderAudio();
         $('message').focus();
