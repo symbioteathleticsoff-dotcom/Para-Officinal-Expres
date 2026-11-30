@@ -130,7 +130,49 @@ def add_intentions(state, lines, replaces=None):
         })
 
 
+def merge_sku_intentions(index, state):
+    """Combine requests for the same resolved catalogue reference."""
+    rows = pending(state)
+    if len(rows) < 2:
+        return
+    by_sku = {}
+    merged = []
+    for row in rows:
+        merged.append(row)
+        if (row.get('pending') not in {None, 'clarification', 'invalid_quantity'}
+                or any(row.get(flag) for flag in ('replaces', 'visual', 'learned_rule'))):
+            continue
+        candidates = {**row, 'items': [index.products[sku] for sku in row['skus']
+                                      if sku in index.products]}
+        refresh_saved_candidates(index, candidates)
+        quantity = candidates.get('quantity')
+        if quantity is None and not any(candidates.get(flag) for flag in
+                                        ('pending', 'quantity_invalid', 'quantity_span')):
+            quantity = 1
+        candidates['quantity'] = quantity
+        items = candidates['items']
+        sku = row.get('selected_sku')
+        if 'selected_sku' not in row and candidates['total'] == len(items) == 1 and not items[0].get('duplicate'):
+            sku = items[0]['sku']
+        if not any(item['sku'] == sku for item in items):
+            continue
+        previous = by_sku.get(sku)
+        if previous is None:
+            by_sku[sku] = (row, candidates)
+            continue
+        target, original = previous
+        count = min(9999, original['quantity'] + quantity) if None not in (original['quantity'], quantity) else None
+        target.update(query=index.products[sku]['name'], skus=[sku], total=1,
+                      selected_sku=sku, original_miss=False, quantity=count,
+                      pending='clarification' if count is None else None,
+                      review_required=bool(target.get('review_required') or candidates.get('review_required')))
+        original['quantity'] = target['quantity']
+        merged.pop()
+    rows[:] = merged
+
+
 def turn(index, state, text, structured=None, history=None):
+    merge_sku_intentions(index, state)
     clean = language.redact(language.normalize_input(text))
     folded = language.fold(clean).strip(' .!?')
     rows = active_targets(state, index.products)
@@ -142,6 +184,7 @@ def turn(index, state, text, structured=None, history=None):
         reply, event = restore_removed(index, state, rows, target, history() if history else ())
     else:
         reply, event = interpret_turn(index, state, clean, folded, rows, structured, text)
+    merge_sku_intentions(index, state)
     after = turn_snapshot(state)
     if before != after:
         event['operations'] = [{'target':key,'before':before.get(key),'after':after.get(key)}
@@ -360,6 +403,7 @@ def interpret_turn(index, state, clean, folded, rows, structured=None, source=No
         return response, {'learned_applied': response == 'Brouillon mis à jour.'}
     lines = structured(index, source) if structured else None
     if lines is not None:
+        suggest_missing_products(index, lines)
         add_intentions(state, lines)
         event = {'route':'structured'}
         if len(lines) == 1 and lines[0].get('visual'):
@@ -375,6 +419,7 @@ def interpret_turn(index, state, clean, folded, rows, structured=None, source=No
     elif len(lines) == 1:
         add_visual_candidates(index,lines[0])
     notes = [row for row in lines if row.get('intention_kind') == 'note']
+    suggest_missing_products(index, lines)
     add_intentions(state, lines)
     count = sum(row.get('intention_kind') != 'note' and row.get('pending') not in {'cancelled', 'rejected'}
                 for row in lines)
@@ -403,12 +448,23 @@ def interpret_turn(index, state, clean, folded, rows, structured=None, source=No
     return 'Précisez le produit, son format ou la quantité souhaitée.', {}
 
 
+def suggest_missing_products(index, lines):
+    for line in lines:
+        if line['total'] or line.get('pending') or line.get('visual') or line.get('brand_suggestion'):
+            continue
+        items = index.closest_order_products(line['query'])
+        if items:
+            line.update(items=items, total=len(items), status='candidate',
+                        review_required=True)
+
+
 def brand_question(row):
     return f"Vous vouliez dire {row['brand_suggestion']} ? Précisez le produit ou le format."
 
 
 def change_draft(state, body, index):
     products = index.products
+    merge_sku_intentions(index, state)
     rows = pending(state)
     action = body['action']
     if action == 'undo':
@@ -507,5 +563,6 @@ def change_draft(state, body, index):
                                                     if item.get('visual_compatibility') == status]
         else:
             raise ValueError
+    merge_sku_intentions(index, state)
     if undo:
         state['draft_undo'] = undo

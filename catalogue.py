@@ -36,7 +36,7 @@ ALIASES = {
     'perfores': 'perfore', 'zit': 'huile',
     'ydin': 'main', 'idin': 'main', 'lidin': 'main', 'lydin': 'main',
     'rjlin': 'pied', 'rejlin': 'pied', 'rjel': 'pied', 'pieds': 'pied',
-    'صابون': 'savon', 'نوفوباك': 'novobac',
+    'صابون': 'savon', 'الصابون': 'savon', 'نوفوباك': 'novobac',
     'اورياج': 'uriage', 'يورياج': 'uriage', 'سيرافي': 'cerave',
     'كريم': 'creme', 'اليدين': 'main', 'يدين': 'main',
     'سيرينغ': 'seringue', 'سيرنج': 'seringue', 'cystifane': 'cystiphane', 'eucern': 'eucerin',
@@ -55,12 +55,15 @@ def normalize(value):
     value = ''.join(c for c in unicodedata.normalize('NFKD', value.casefold())
                     if not unicodedata.combining(c))
     value = value.translate(language.DIGITS).replace('ـ', '').replace('ڤ', 'ف')
+    value = re.sub(r'\b(?:نوفو|نوو)\s+با?ك\b', 'نوفوباك', value)
     value = re.sub(r'(?<=\d),(?=\d)', '.', value)
     value = re.sub(r'\bampoules?\s*[x×]\s*(\d+)\s*(?:ampoules?\s*)?[x×]\s*'
                    r'(\d+(?:\.\d+)?)\s*(ml)\b', r'ampoules x \1 ampoules x \2 \3', value)
     value = re.sub(r"\b(?:le litre|d['’]un litre)\b", '1 l', value)
     value = re.sub(r"\b[dl](?:['’]|4(?=[a-z]{4,}\b))(?=\w)", '', value)
     value = value.replace('واقي الشمس', 'solaire').replace('ecran solaire', 'solaire')
+    value = re.sub(r'\bla\s+roche[- ]posay(?=\s+uv\s*m[ui]ne\b)', 'anthelios', value)
+    value = re.sub(r'\buv\s*m[ui]ne\b', 'uvmune', value)
     value = re.sub(r"\b(?:jouj|deux)\s+(?:o|w|et)\s+(?:noss|demi)\s+(?=ml|cc)", '2.5 ', value)
     value = re.sub(r"\b(?:noss|demi|نصف)\s+(?=ml\b)", '0.5 ', value)
     value = re.sub(r"\b(?:le litre|d['’]un litre)\b", '1 l', value)
@@ -94,6 +97,8 @@ def normalize(value):
         suffix = {'l': 'ml', 'cc': 'ml', 'cl': 'ml', 'kg': 'g'}.get(suffix, suffix)
         return f' {format(amount.normalize(), "f")}{suffix} '
     value = MEASURE.sub(unit, ATTACHED_VOLUME_BRAND.sub(r'\1 ', value))
+    value = re.sub(r'\bmulti[\s-]+protection\b', 'multiprotection', value)
+    value = re.sub(r'(\bcicalfate\s+multiprotection\s+)50\s*\+', r'\1spf 50+', value)
     value = re.sub(r'\bspf\s*(\d+)(\s*\+)?', lambda m: f' spf{m[1]}{"plus" if m[2] else ""} ', value)
     value = re.sub(r'\bmte99eb\b', 'perfore', value)
     tokens = re.findall(r'\d+(?:\.\d+)?[a-z%]*|[^\W\d_]+', value)
@@ -266,6 +271,41 @@ class Search:
             status = 'ambiguous' if len(matches) > 1 and len(exact_names) != 1 else 'candidate'
         return {'status': status, 'total': len(matches),
                 'items': [self.products[sku] for sku in matches[offset:offset+limit]]}
+
+    def closest_order_products(self, query):
+        # Bare ratings such as "50+" can be shorthand for an SPF value.
+        expanded = re.sub(r'(?<![\w.])(?:15|20|25|30|50)\s*\+(?!\w)',
+                          lambda match: 'SPF ' + match[0], query, flags=re.I)
+        if expanded != query and not re.search(r'\bspf\s*\d', query, re.I):
+            rating_match = self.find(expanded, limit=5, allow_sku=False, recover=False)
+            if rating_match['items']:
+                return rating_match['items']
+
+        terms = set(normalize(query).split())
+        required = {term for term in terms if NUMBER.match(term) or re.match(r'spf\d', term)}
+        # Keep the explicit format and require multiple shared name words.
+        # Very common words give little evidence on their own.
+        evidence = {term for term in terms - required if term in self.tokens}
+        candidates = set().union(*(self.tokens[term] for term in evidence))
+        ranked = []
+        for sku in candidates:
+            name_terms = set(self.names[sku].split())
+            shared = evidence & name_terms
+            if (len(shared) < 2 or len(shared) + len(required) < len(terms) - 1
+                    or not required <= name_terms):
+                continue
+            ranked.append((-len(shared), sum(len(self.tokens[term]) for term in shared),
+                           len(name_terms - terms), sku))
+        if ranked:
+            return [self.products[sku] for *_, sku in sorted(ranked)[:5]]
+
+        # An unlabelled number at the end may be a size or a count. Retry
+        # the name while keeping any explicitly labelled measurements.
+        name = re.sub(r'(?:\s+\d{1,4})+[.!?]?\s*$', '', query)
+        if (name != query and len(normalize(name).split()) >= 2
+                and not re.search(r'\b(?:spf|x|pack\s+de|bo[iî]te\s+de)$|×$', name, re.I)):
+            return self.find(name, limit=5, allow_sku=False, recover=False)['items']
+        return []
 
     @staticmethod
     def mustela_alias(query):
@@ -477,7 +517,9 @@ class Search:
                 r'\d|^(?:bo[iî]tes?|packs?|paquets?|rayon|r[eé]serve)$', product_terms,re.I
             ) and product_terms not in self.products:
                 pending = pending or 'clarification'
-            match = self.find(product_terms, limit=25 if exclusion else 8)
+            family = normalize(product_terms)
+            limit = max(8, len(self.tokens[family])) if family in SOURCE_BRANDS else 8
+            match = self.find(product_terms, limit=25 if exclusion else limit)
             if (language.dash_list_entry(query) and not pending and not exclusion
                     and 1 < match['total'] == len(match['items'])):
                 # A complete product title can identify the standalone item
@@ -494,14 +536,33 @@ class Search:
                 if learned:
                     match = learned
             if not match['total'] and quantity is None and not pending and not exclusion:
-                tail = re.fullmatch(r'(.+\b(?:mm|cm|m))\s+(\d{1,4})',product_terms,re.I)
-                if tail and 1 <= int(tail[2]) and sum(
-                    role['role']=='dimension' for role in language.numeric_roles(tail[1])
-                ) >= 2:
-                    recovered = self.find(tail[1],limit=8,allow_sku=False)
-                    if recovered['total']:
-                        quantity, product = int(tail[2]),tail[1]
-                        match = {**recovered,'review_required':True,'retrieval':'dimension_count_review'}
+                tail = re.fullmatch(r'(.+?)\s+(\d{1,4})', product_terms, re.I)
+                if tail and 1 <= int(tail[2]):
+                    head = tail[1]
+                    terms = normalize(head).split()
+                    dimensions = sum(role['role'] == 'dimension' for role in language.numeric_roles(head))
+                    implicit_measure = terms and terms[-1].isdecimal() and sum(
+                        term.isalpha() for term in terms
+                    ) >= 2
+                    plain_name = (len(terms) >= 2 and all(term.isalpha() for term in terms)
+                                  and terms[-1] not in {'spf', 'x', 'pack', 'boite'}
+                                  and head[-1].isalpha())
+                    family = terms[0] if len(terms) == 1 and terms[0] in SOURCE_BRANDS else None
+                    if dimensions >= 2 or implicit_measure or plain_name or family:
+                        limit = max(8, len(self.tokens[family])) if family else 8
+                        recovered = self.find(head, limit=limit, allow_sku=False)
+                        if implicit_measure:
+                            measured = self.measure_numbers.get(terms[-1], set())
+                            items = [item for item in recovered['items'] if item['sku'] in measured]
+                            if recovered['total'] == len(recovered['items']):
+                                recovered.update(items=items, total=len(items))
+                            else:
+                                recovered['total'] = 0
+                        if recovered['total']:
+                            quantity, product = int(tail[2]), head
+                            retrieval = ('dimension_count_review' if dimensions >= 2 else
+                                         'format_count_review' if implicit_measure else 'name_count_review')
+                            match = {**recovered, 'review_required': True, 'retrieval': retrieval}
             if pending and (product_terms.isdecimal() or not product_terms):
                 match = {'status':'none','total':0,'items':[]}
             if exclusion:
@@ -519,6 +580,9 @@ class Search:
                     pending = pending or 'clarification'
                 match = {**match,'items':filtered[:8],'total':len(filtered),
                          'status':'ambiguous' if len(filtered) > 1 else 'candidate' if filtered else 'none'}
+            if (quantity is None and not pending and match['total']
+                    and re.match(language.TRANSCRIBED_REQUEST + r'\s', original, re.I)):
+                pending = 'clarification'
             if pending in {'information','exclusion'}:
                 quantity = None
             draft.append({'original':original, 'query':product, 'quantity':quantity,

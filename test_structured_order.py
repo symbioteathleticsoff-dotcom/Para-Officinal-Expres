@@ -64,12 +64,13 @@ class StructuredOrderTests(unittest.TestCase):
         rows = structured_input(self.index, '2 x GEL BETA 250 ML - 3; SAVON B12 x-2; GEL BETA 500 ML : 2')
         self.assertEqual([row['quantity'] for row in rows], [None,None,2])
 
-    def test_chat_stages_each_source_reference_without_adding_to_cart(self):
+    def test_chat_combines_same_sku_without_adding_to_cart(self):
         source = 'GEL BETA 500 ML : ٣, GEL BETA 500 ML : 7'
         state = {'cart':{}, 'intentions':[]}
         original, _, event = turn(self.index, state, source, structured=structured_input)
         self.assertEqual(original, source)
         self.assertEqual(event['route'], 'structured')
         self.assertEqual(state['cart'], {})
-        self.assertEqual([row['quantity'] for row in state['intentions']], [3,7])
-        self.assertTrue(state['intentions'][1]['review_required'])
+        row, = state['intentions']
+        self.assertEqual(row['quantity'], 10)
+        self.assertTrue(row['review_required'])

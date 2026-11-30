@@ -574,3 +574,6 @@ select:disabled { cursor: default; }
     border-radius: 7px;
   }
 }
+
+.stock-unavailable { color: #b42318; }
+.dark-dashboard .stock-unavailable { color: #ff8680; }

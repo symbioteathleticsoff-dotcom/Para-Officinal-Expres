@@ -7,7 +7,7 @@ import os
 from types import SimpleNamespace
 from urllib.parse import parse_qsl, urlencode, urlsplit
 
-from catalogue import ROOT, Search
+from catalogue import ROOT, Search, normalize
 from hosted_storage import Connection
 from interpretation_provider import ProviderConfig
 from server import Handler, configure_server, load_stock_snapshot
@@ -21,9 +21,9 @@ ROUTES = frozenset({'workspace', 'search', 'conversations', 'message',
 @lru_cache(maxsize=1)
 def hosted_server():
     with closing(Connection()) as database:
-        index = Search(database.execute(
-            'SELECT sku,name,normalized FROM products JOIN search_names USING(sku) '
-            'WHERE visible=1 ORDER BY sku').fetchall())
+        rows = database.execute('SELECT sku,name FROM products WHERE visible=1 ORDER BY sku')
+        index = Search([{'sku': row['sku'], 'name': row['name'], 'normalized': normalize(row['name'])}
+                        for row in rows])
     if not index.products:
         raise RuntimeError('The test catalogue is empty')
     state = SimpleNamespace()

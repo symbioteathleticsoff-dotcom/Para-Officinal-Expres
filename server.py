@@ -23,7 +23,7 @@ import visual_catalogue
 from visual_proposals import read_proposals
 import photo_review
 import learning_evidence_import
-from transcription import LocalTranscriber
+from transcription import LocalTranscriber, normalize_voice_transcript
 from structured_order import StructuredOrders, structured_input
 from product_identification import identify, refresh_saved_candidates
 from resolution_review import load_review, record_review
@@ -283,6 +283,7 @@ class Handler(BaseHTTPRequestHandler):
                 items[sku] = {'sku': sku, 'name': row['name'], 'retired': True}
         state['products'] = items
         index = self.server.index
+        conversation.merge_sku_intentions(index, state)
         for row in state.get('intentions', []):
             row['items'] = [index.products[sku] for sku in row['skus'] if sku in index.products]
             refresh_saved_candidates(index, row)
@@ -293,6 +294,8 @@ class Handler(BaseHTTPRequestHandler):
                     and index.exact_mustela_alias(row['query'],row['items'][0]['sku'])):
                 row['review_required'] = False
         state['transcription_ready'] = self.server.transcriber.ready
+        state['transcription_provider'] = getattr(self.server, 'transcription_provider', 'whisper')
+        state['transcription_max_seconds'] = getattr(self.server.transcriber, 'MAX_SECONDS', 300)
         state['undo_available'] = bool(state.pop('draft_undo', None))
         state['voice_ordering_enabled'] = getattr(self.server, 'voice_ordering_enabled', False)
         state['usage_dashboard'] = self.server.usage_dashboard
@@ -758,6 +761,9 @@ class Handler(BaseHTTPRequestHandler):
 
     def transcribe(self):
         provider = self.server.transcriber
+        language = parse_qs(urlsplit(self.path).query, keep_blank_values=True).get('language', ['ar'])[0]
+        if language not in provider.LANGUAGES:
+            return self.reply(400, {'error': 'Choisissez Darija ou Français pour la transcription.'})
         with closing(self.connect_database()) as db:
             owner = self.token(db)
             if not owner:
@@ -777,7 +783,8 @@ class Handler(BaseHTTPRequestHandler):
             audio = self.rfile.read(length)
             if len(audio) != length:
                 raise RuntimeError('Message vocal incomplet.')
-            return self.reply(200, {'text': provider.transcribe(audio, mime)})
+            text = provider.transcribe(audio, mime, language)
+            return self.reply(200, {'text': normalize_voice_transcript(text, language)})
         except RuntimeError as error:
             return self.reply(503, {'error': str(error)})
 
@@ -831,6 +838,12 @@ def main():
     index = Search.load()
     with ThreadingHTTPServer(('127.0.0.1', args.port), Handler) as server:
         configure_server(server, index, interpretation_config)
+        if os.getenv('EXPRESS_TRANSCRIPTION_PROVIDER') == 'chirp3':
+            from chirp_transcription import ChirpTranscriber
+
+            server.transcriber = ChirpTranscriber(os.getenv('EXPRESS_GOOGLE_CLOUD_PROJECT', ''),
+                                                  os.getenv('EXPRESS_FFMPEG', 'ffmpeg'))
+            server.transcription_provider = 'chirp3'
         if args.stock_snapshot.is_file():
             server.stock_by_sku = load_stock_snapshot(args.stock_snapshot, index.products)
         if server.structured_orders:

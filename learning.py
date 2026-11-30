@@ -126,6 +126,7 @@ class LearnedIndex:
         self.tokens = index.tokens
         self.names = index.names
         self.unique_mustela_alias = index.unique_mustela_alias
+        self.closest_order_products = index.closest_order_products
         self.hits = set()
         self.rules = defaultdict(list)
         for row in db.execute("""SELECT id,kind,key,target,status FROM learning_rules

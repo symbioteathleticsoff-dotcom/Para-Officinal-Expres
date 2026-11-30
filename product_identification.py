@@ -60,6 +60,28 @@ def restrict_explicit_brand(row):
 
 
 def refresh_saved_candidates(index, row):
+    if (row.get('original_miss') and not row['items']
+            and not any(row.get(flag) for flag in ('pending', 'manual_lookup', 'refined',
+                                                  'replaces', 'visual', 'learned_rule'))):
+        recovered = index.interpret(row['query'])
+        if len(recovered) == 1 and not recovered[0].get('pending'):
+            line, = recovered
+            items = line['items'] or index.closest_order_products(line['query'])
+            if items:
+                row.update(query=line['query'], items=items, total=line['total'] or len(items),
+                           review_required=True)
+                if row.get('quantity') is None:
+                    row['quantity'] = line['quantity']
+    if (row['items'] and row.get('review_required') and row.get('quantity') is None
+            and re.search(r'\s+\d{1,4}$', row['query'])
+            and not any(row.get(flag) for flag in ('pending', 'manual_lookup', 'refined',
+                                                  'replaces', 'visual', 'learned_rule'))):
+        recovered = index.interpret(row['query'])
+        if len(recovered) == 1:
+            line, = recovered
+            if (line.get('retrieval') == 'name_count_review'
+                    and {item['sku'] for item in line['items']} == {item['sku'] for item in row['items']}):
+                row.update(query=line['query'], quantity=line['quantity'])
     restrict_explicit_brand(row)
     if any(item['sku'] == row.get('selected_sku') for item in row['items']):
         return

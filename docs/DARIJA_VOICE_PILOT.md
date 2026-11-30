@@ -2,7 +2,7 @@
 
 Start the local workstation with `sh deployment/start-voice-pilot.sh`. The launcher uses the multilingual Whisper model saved under `data/models/` and FFmpeg. Open [the local chat](http://127.0.0.1:8024/).
 
-In a fresh **Nouvelle commande**, click the microphone, speak the order, click **Arrêter**, then **Transcrire**. Save the first transcript for scoring. Review it before sending and check the resulting selections and quantities. Leave the order in draft. If a case asks for clarification, record what the app proposes before choosing a SKU.
+In a fresh **Nouvelle commande**, click the microphone and speak the order. The composer requests a new offline transcript from the recorded audio when a chunk is available and the transcriber is idle. Click **Arrêter** to finish and wait for the final pass. Darija appears in Latin letters. Save the first transcript for scoring. Review it before sending and check the resulting selections and quantities. Leave the order in draft. If a case asks for clarification, record what the app proposes before choosing a SKU.
 
 Use three Moroccan Darija speakers for eight prompts each. Start with a quiet room, then include typical counter noise. Ask speakers to use their everyday pronunciation and pacing. Use the sample catalogue orders below and keep recordings with the testers. Record the results locally without customer names or contact details.
 
@@ -38,3 +38,15 @@ Capture case ID, speaker alias, background noise, first transcript, any correcti
 ## Local smoke test
 
 Two synthetic clips reached the transcription endpoint and produced editable text in about 20–42 seconds. The French voice rendered Cystiphane as “6 Stéphane” and the Arabic voice split Novobac into “نوفو بك”. Neither transcript produced the intended SKU and quantity when submitted verbatim. These clips exercise the pipeline. The accuracy pilot uses recordings from Moroccan Darija speakers.
+
+## Compare with Google Chirp 3
+
+Chirp 3 is an opt-in localhost option. Use a Google Cloud project approved for the pilot with Speech-to-Text enabled, billing configured, and Application Default Credentials authorized for recognition and quota use. Set the project ID and start the same launcher.
+
+```sh
+EXPRESS_TRANSCRIPTION_PROVIDER=chirp3 \
+EXPRESS_GOOGLE_CLOUD_PROJECT=your-pilot-project-id \
+sh deployment/start-voice-pilot.sh
+```
+
+The microphone starts recording directly after any browser permission prompt. Chirp 3 receives one request in the EU region after each recording stops, with a 60-second clip limit. It uses Moroccan Arabic for Darija, French for the alternate setting, and a small set of pharmacy phrase hints. Darija text uses the same Latin-letter conversion as the offline pilot. Restart without these settings to return to Whisper and its incremental transcription. Use the same clips to compare SKU, quantity, clarification, and latency.

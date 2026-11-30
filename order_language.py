@@ -17,7 +17,7 @@ FRENCH = (
 )
 DARIJA = (
     'sifr|صفر','wahed|wa7ed|wa7d|wa7da|واحد|واحدة','jouj|joj|جوج|زوج',
-    'tlata|tlatha|تلاتة|ثلاثة','reb3a|rb3a|اربعة|أربعة','khamsa|khmsa|خمسة',
+    'tlata|tlatha|تلاتة|ثلاثة','reb3a|rb3a|اربعة|أربعة','khamsa|khmsa|خمسة|خمسا',
     'setta|stta|ستة','seb3a|sb3a|سبعة','tmnya|tmanya|ثمانية',
     'tes3a|ts3a|تسعة','3achra|3chra|عشرة','7dach|hdach|حداش','tnash|tnach|طناش',
     'tlttach|tlettach','rb3tach','khmstach','settach','sb3tach','tmntach','ts3tach',
@@ -89,9 +89,11 @@ COUNT_START = NUMBER + r'(?:\s*[x×]\s*(?=\w)|\s+(?!\s|' + MEASURE_HEAD + r'))'
 ADD = r'(?:(?:w|ou|o|et)\s+|و\s*)?(?:z[iy]d(?:\s*l[iy](?:a|ya)?)?|ajoute(?:z)?(?:-moi)?|زيد(?:\s+ليا)?)'
 SOME = r'(?:chi|shi|شي)\s+'
 LINE_START = r'(?:' + SOME + r'(?=\w)|' + COUNT_START + r'|\d{1,5}(?=[^\W\d_]))'
+TRANSCRIBED_REQUEST = r"(?:afaque\s+)?a['’]tani"
 LEAD = re.compile(
     r"^(?:(?:3afak|afak|عافاك|salam(?:\s+3likom)?|bonjour|bonsoir|slt|سلام|"
-    r"bghit|baghi|بغيت|je\s+(?:voudrais|veux|prends|voulais)|il\s+me\s+(?:faut|faudrait)|"
+    r"bghit|baghi|بغيت|(?:بغية|بريس)(?=\s+" + NUMBER + r"\s+ديال\b)|je\s+(?:voudrais|veux|prends|voulais)|il\s+me\s+(?:faut|faudrait)|"
+    + TRANSCRIBED_REQUEST + r"|"
     r"3tini|عطيني|(?:jib|sift)\s+li(?:a|ya)?|(?:dir|khlli)\s+lia|khlli|"
     r"(?:merci de me|pouvez-vous)\s+(?:préparer|preparer|ajouter)|"
     r"(?:prépare|prepare|donnez|mets)(?:-moi)?|pour la commande dyali|seulement|gardez seulement|"
@@ -116,6 +118,8 @@ SUFFIX = re.compile(r'^(.+?)(?:\s+[x×]\s*|\s*:\s*)(' + NUMBER + r')$', re.I)
 LIST_DASH = r'\s+[-–—]\s+'
 DASH_SUFFIX = re.compile(r'^(.+?)' + LIST_DASH + r'(\d{1,5})$', re.I)
 MEASURE_DASH_SUFFIX = re.compile(r'^(.+?\d\s*(?:ml|cl|cc|l|litres?|mg|g|gr|kg|mm|cm|%))\s*[-–—]\s*(\d{1,5})$', re.I)
+SUFFIX_UNITS = re.compile(r'^(.+?)\s+(' + NUMBER + r')\s+(?:unit[eé]s?|pi[eè]ces?)$', re.I)
+FORMAT_SUFFIX_COUNT = re.compile(r'^(.+\d\s*(?:ml|cl|cc|litres?|l|mg|kg|g))\s+(\d{1,4})$', re.I)
 SUFFIX_WORD = re.compile(r'^(.+?)\s+(' + NUMBER + r')$', re.I)
 COUNT_WORDS = re.compile(
     r"^(?:(?:unit[eé]s?|pi[eè]ces?|flacons?)\s+(?:(?:de|du|des)\s+|d[’'])?|"
@@ -227,6 +231,12 @@ def quantity_and_product(query):
         return amount(prefix[1]), COUNT_WORDS.sub('',prefix[3]).strip(), 'prefix'
     if suffix:
         return amount(suffix[2]), suffix[1].strip(), 'suffix'
+    units = SUFFIX_UNITS.fullmatch(query)
+    if units and not re.search(r'(?<!\w)(?:x|×|(?:pack|bo[iî]te)\s+de)$', units[1], re.I):
+        return amount(units[2]), units[1].strip(), 'suffix'
+    format_count = FORMAT_SUFFIX_COUNT.fullmatch(query)
+    if format_count:
+        return amount(format_count[2]), format_count[1], 'suffix'
     compact = COMPACT.fullmatch(query)
     if compact and not MEASURE_PREFIX.match(compact[2]):
         return amount(compact[1]), compact[2], 'compact'

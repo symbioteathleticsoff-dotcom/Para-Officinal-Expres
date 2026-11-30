@@ -102,8 +102,215 @@ class CatalogueTest(unittest.TestCase):
         self.assertEqual(expected, [{product['sku'] for product in line['items']} for line in lines])
         self.assertEqual('ambiguous', lines[-1]['status'])
 
+    def test_latin_voice_recovers_spoken_novobac_soap(self):
+        from transcription import latin_darija
+
+        text = latin_darija('brit khamsa dialsaoun nou bak')
+        self.assertEqual('bghit khamsa dyal savon Novobac', text)
+        line, = self.index.interpret(text)
+        self.assertEqual(5, line['quantity'])
+        self.assertEqual(['2102'], [product['sku'] for product in line['items']])
+        self.assertEqual('bghit khamsa dyal Novobac', latin_darija('بريس خمسا ديال نوو باك'))
+
+    def test_voice_uvmune_requires_variant_selection(self):
+        from transcription import normalize_voice_transcript
+
+        text = normalize_voice_transcript('brite ecran de la Roche-Posay UV mine 1', 'ar')
+        self.assertEqual('bghit 1 ecran de la Roche-Posay UVMune', text)
+        for query in (text, 'ecran la roche posay uv mune - 1'):
+            with self.subTest(query=query):
+                line, = self.index.interpret(query)
+                self.assertEqual(1, line['quantity'])
+                self.assertEqual('ambiguous', line['status'])
+                self.assertEqual({'449', '115051', '116262', '107227', '5529', '112958'},
+                                 {product['sku'] for product in line['items']})
+
+    def test_darija_voice_recovers_cystiphane_quantity(self):
+        line, = self.index.interpret("Afaque a'tani jouj dial Cystiphane lotion 125 ml.")
+        self.assertEqual(2, line['quantity'])
+        self.assertEqual('Cystiphane lotion 125 ml', line['query'])
+        self.assertEqual(['630'], [product['sku'] for product in line['items']])
+
+    def test_order_suggests_close_references_only_after_a_miss(self):
+        from conversation import turn
+
+        cases = (
+            ('Avene Cicalfate 50+ 30 ml - 4', 4, {'116082'}, True),
+            ('lotion Cystiphane inexplicable 125 ml - 2', 2, {'630'}, True),
+            ('Cystiphane lotion anti-chute 999 5', None, {'630'}, True),
+            ('ecran anthelios intraduisible - 1', 1, None, True),
+            ('Cystiphane lotion 125 ml - 2', 2, {'630'}, False),
+            ('Cystiphane lotion inexplicable 999 ml - 2', 2, set(), False),
+        )
+        for phrase, quantity, skus, review_required in cases:
+            with self.subTest(phrase=phrase):
+                state = {'cart': {}}
+                turn(self.index, state, phrase)
+                row, = state['intentions']
+                self.assertEqual(quantity, row['quantity'])
+                if skus is None:
+                    self.assertGreater(len(row['skus']), 1)
+                    self.assertLessEqual(len(row['skus']), 5)
+                else:
+                    self.assertEqual(skus, set(row['skus']))
+                self.assertEqual(review_required, row['review_required'])
+                self.assertNotIn('selected_sku', row)
+                self.assertEqual({}, state['cart'])
+
+    def test_unlabelled_number_fallback_offers_available_formats(self):
+        query = 'ecran anthelios'
+        expected = self.index.find(query, limit=5, recover=False)['items']
+        self.assertGreater(len(expected), 1)
+        self.assertEqual(expected, self.index.closest_order_products(query + ' 9999'))
+
+    def test_saved_cystiphane_misses_offer_the_recovered_reference(self):
+        from product_identification import refresh_saved_candidates
+
+        for query in ('Cystiphane et shampoing anti-chute 200 ml 5 unites',
+                      'Cystiphane shampoing anti-chute 200 ml 5',
+                      'Cystiphane lotion anti-chute 125 5'):
+            with self.subTest(query=query):
+                row = {'query': query, 'quantity': None, 'items': [], 'total': 0,
+                       'original_miss': True}
+                refresh_saved_candidates(self.index, row)
+                self.assertEqual(5, row['quantity'])
+                self.assertEqual(['630' if 'lotion' in query else '8811'],
+                                 [item['sku'] for item in row['items']])
+                self.assertTrue(row['review_required'])
+
+    def test_spoken_units_after_shampoo_format(self):
+        from conversation import turn
+        from order_language import quantity_and_product
+
+        state = {'cart': {}}
+        turn(self.index, state, 'Cystiphane et shampoing anti-chute 200 ml 5 unites')
+        row, = state['intentions']
+        self.assertEqual((5, ['8811']), (row['quantity'], row['skus']))
+        package = 'Lingettes Novobac x 56 unités'
+        self.assertEqual((None, package, None), quantity_and_product(package))
+
+    def test_same_sku_merges_across_orders_and_saved_rows(self):
+        from conversation import merge_sku_intentions, turn
+        from server import StockUnavailable, validate_stock
+
+        state = {'cart': {}}
+        turn(self.index, state, 'Uriage huile lavante 500 ml 5 pièces')
+        turn(self.index, state, '5 huile lavante Uriage 500 ml')
+        row, = state['intentions']
+        self.assertEqual((['108336'], 10), (row['skus'], row['quantity']))
+        state['intentions'] = [dict(row, id='first', quantity=5),
+                               dict(row, id='second', quantity=5)]
+        merge_sku_intentions(self.index, state)
+        merged, = state['intentions']
+        self.assertEqual(('first', 10), (merged['id'], merged['quantity']))
+        stock = {'108336': {'stock': 5}}
+        with self.assertRaises(StockUnavailable):
+            validate_stock({'108336': merged['quantity']}, self.index.products, stock)
+        validate_stock({'108336': 5}, self.index.products, stock)
+
+    def test_same_sku_merges_with_default_quantity_across_products(self):
+        from conversation import merge_sku_intentions, turn
+
+        for sku, name in (('2102', 'savon Novobac'), ('630', 'Cystiphane lotion 125 ml'),
+                          ('116082', 'Avène Cicalfate multiprotection SPF 50+ 30 ml')):
+            with self.subTest(sku=sku):
+                state = {'cart': {}}
+                turn(self.index, state, f'2 {name}')
+                turn(self.index, state, name)
+                row, = state['intentions']
+                self.assertEqual(([sku], 3), (row['skus'], row['quantity']))
+                state['intentions'] = [dict(row, quantity=2),
+                                       dict(row, id='unresolved', pending='clarification', quantity=None)]
+                merge_sku_intentions(self.index, state)
+                row, = state['intentions']
+                self.assertEqual('clarification', row['pending'])
+                self.assertIsNone(row['quantity'])
+
+    def test_family_name_with_quantity_offers_every_reference(self):
+        from product_identification import refresh_saved_candidates
+
+        expected = {sku for sku, item in self.index.products.items()
+                    if 'CYSTIPHANE' in item['name'].upper()}
+        self.assertGreater(len(expected), 1)
+        for query in ('Cystiphane 2', '2 Cystiphane'):
+            line, = self.index.interpret(query)
+            self.assertEqual(2, line['quantity'])
+            self.assertEqual('ambiguous', line['status'])
+            self.assertEqual(expected, {item['sku'] for item in line['items']})
+        saved = {'query': 'Cystiphane 2', 'quantity': None, 'items': [], 'total': 0,
+                 'original_miss': True}
+        refresh_saved_candidates(self.index, saved)
+        self.assertEqual(2, saved['quantity'])
+        self.assertEqual(expected, {item['sku'] for item in saved['items']})
+
+    def test_bare_quantity_before_or_after_novobac(self):
+        from product_identification import refresh_saved_candidates
+
+        for query in ('5 savon Novobac', 'savon Novobac 5'):
+            line, = self.index.interpret(query)
+            self.assertEqual(5, line['quantity'])
+            self.assertEqual(['2102'], [item['sku'] for item in line['items']])
+        saved = {'query': 'savon Novobac 5', 'quantity': None,
+                 'items': [self.index.products['2102']], 'total': 1, 'review_required': True}
+        refresh_saved_candidates(self.index, saved)
+        self.assertEqual(5, saved['quantity'])
+
+    def test_spoken_pieces_after_product_format(self):
+        from product_identification import refresh_saved_candidates
+
+        for word in ('pieces', 'pièces'):
+            with self.subTest(word=word):
+                query = f'Uriage huile lavante 500 ml 5 {word}'
+                line, = self.index.interpret(query)
+                saved = {'query': query, 'quantity': None, 'items': [], 'total': 0,
+                         'original_miss': True}
+                refresh_saved_candidates(self.index, saved)
+                for row in (line, saved):
+                    self.assertEqual(5, row['quantity'])
+                    self.assertEqual(['108336'], [item['sku'] for item in row['items']])
+
+    def test_voice_matches_hyphenated_avene_multiprotection(self):
+        for protection in ('SPF 50 +', '50+'):
+            with self.subTest(protection=protection):
+                line, = self.index.interpret(
+                    f'bghit 4 dyal Avene Cicalfate multi-protection {protection} 30 ml.'
+                )
+                self.assertEqual(4, line['quantity'])
+                self.assertEqual(['116082'], [product['sku'] for product in line['items']])
+
+    def test_transcribed_request_offers_product_without_quantity(self):
+        line, = self.index.interpret("Afaque a'tani Cystiphane lotion 125 ml.")
+        self.assertIsNone(line['quantity'])
+        self.assertEqual('clarification', line['pending'])
+        self.assertEqual(['630'], [product['sku'] for product in line['items']])
+
+    def test_darija_voice_splits_repeated_order_intent(self):
+        from transcription import normalize_voice_transcript
+
+        text = normalize_voice_transcript(
+            'brite ecran de la Roche-Posay UV Mune ou brite shampoing Cystiphane lotion '
+            'ou brite Mustela savon bebe 100 g', 'ar',
+        )
+        sunscreen, cystiphane, mustela = self.index.interpret(text)
+        self.assertEqual('ambiguous', sunscreen['status'])
+        self.assertEqual('shampoing Cystiphane lotion', cystiphane['query'])
+        self.assertEqual('none', cystiphane['status'])
+        self.assertTrue(mustela['items'])
+        self.assertEqual([None, None, None], [line['quantity'] for line in
+                                               (sunscreen, cystiphane, mustela)])
+        self.assertEqual('bghit savon Novobac ou lotion Cystiphane',
+                         normalize_voice_transcript('bghit savon Novobac ou lotion Cystiphane', 'ar'))
+
+    def test_voice_brand_without_product_type_requires_selection(self):
+        line, = self.index.interpret('بريس خمسا ديال نوو باك')
+        self.assertEqual(5, line['quantity'])
+        self.assertEqual('ambiguous', line['status'])
+        self.assertIn('2102', {product['sku'] for product in line['items']})
+
     def test_moroccan_order_phrase_variations(self):
         cases = [
+            ('bghit khmsa dyal savon Novobac', [(5, '2102')]),
+            ('سلام عافاك بغية خمسة ديال الصابون نوفو بك', [(5, '2102')]),
             ('Salam 3afak 3tini jouj sabon novobac w zidli wa7ed huile lavante Uriage 1L',
              [(2, '2102'), (1, '113651')]),
             ('3tini 5 dyal Cystiphane lotion ou zid lia 2 sabon novobac',

@@ -35,11 +35,20 @@ async function api(path, body, signal) {
   }
   return data;
 }
+function unavailableStockMessage(detail) {
+  const warning = make('span', undefined, 'stock-unavailable');
+  warning.append(make('strong', 'Stock indisponible'), detail);
+  return warning;
+}
+
 function notify(message) {
   const status = $('dialog').open ? $('dialog-status') : $('feedback');
   $('feedback').replaceChildren();
   $('dialog-status').replaceChildren();
-  status.textContent = message;
+  for (const part of message.split(/(Stock indisponible pour « [^»]* »\.)/)) {
+    const prefix = 'Stock indisponible';
+    status.append(part.startsWith(prefix) ? unavailableStockMessage(part.slice(prefix.length)) : part);
+  }
   clearTimeout(feedbackTimer);
   feedbackTimer = setTimeout(() => { status.textContent = ''; }, 6500);
 }

@@ -2,8 +2,10 @@
 
 let conversationId = sessionStorage.getItem('express-conversation');
 let retryMessage, recording, clip, transcription;
+let voiceLanguage = 'ar';
 let intentionFilter = '';
 const playbackUrls = new Map();
+const stockLimited = new Set();
 
 async function initializeConversation() {
   try {
@@ -35,6 +37,7 @@ async function switchConversation(id) {
     conversationId = previous;
     throw error;
   }
+  stockLimited.clear();
   sessionStorage.setItem('express-conversation', id);
   $('message').value = '';
   resizeMessage();
@@ -208,7 +211,7 @@ function resizeMessage() {
   field.rows = Math.min(7,Math.max(1,field.value.split('\n').reduce(
     (lines,text) => lines + Math.max(1,Math.ceil(text.length / 70)),0
   )));
-  $('send').disabled = field.readOnly || !field.value.trim();
+  $('send').disabled = field.readOnly || !field.value.trim() || Boolean(recording || transcription);
 }
 
 async function sendMessage(event) {
@@ -275,7 +278,7 @@ async function changeIntentions(action, choices) {
   busy = true;
   try {
     const updated = await api('intentions',{action,choices,revision:state.revision});
-    if (action === 'select') {
+    if (action === 'select' && updated.intentions.length === state.intentions.length) {
       state.revision = updated.revision;
       for (const {id} of choices) {
         const current = state.intentions.find((row) => row.id === id);
@@ -394,9 +397,9 @@ function renderIntentions() {
         quantity.value = reviewedQuantity ?? '';
         notify('Saisissez une quantité entière entre 1 et 9 999.');
       }
+      updateStockNotice();
       refreshConfirmationSummary();
     });
-    quantity.addEventListener('input',refreshConfirmationSummary);
     const actions = make('div',undefined,'intention-actions');
     const saveQuantity = button('OK',() => {
       if (!integer(quantity.value)) return notify('Saisissez une quantité entière entre 1 et 9 999.');
@@ -438,19 +441,30 @@ function renderIntentions() {
     stockNotice.setAttribute('role','status');
     const updateStockNotice = () => {
       const product = row.items.find(({sku}) => sku === select.value);
-      const current = state.cart[select.value] || 0;
-      const requested = Number(quantity.value) + (row.replaces ? 0 : current);
-      stockNotice.textContent = '';
+      const current = row.replaces === select.value ? 0 : (state.cart[select.value] || 0);
+      const available = Number.isInteger(product?.stock) ? Math.max(0,product.stock - current) : null;
+      const limit = Math.min(9999,available ?? 9999);
+      const key = row.id + ':' + select.value;
+      quantity.max = String(limit);
+      quantity.disabled = saveQuantity.disabled = limit === 0;
+      if (Number(quantity.value) > limit) {
+        stockLimited.add(key);
+        quantity.value = limit ? String(limit) : '';
+      }
+      stockNotice.replaceChildren();
       if (product?.stock === 0) {
-        stockNotice.textContent = 'Stock indisponible pour « ' + product.name + ' ».';
-      } else if (Number.isInteger(product?.stock) && requested > product.stock) {
-        stockNotice.textContent = 'Le stock disponible pour « ' + product.name + ' » est de ' + product.stock + '.';
+        stockNotice.append(unavailableStockMessage(' pour « ' + product.name + ' ».'));
+      } else if (available === 0 || stockLimited.has(key)) {
+        stockNotice.textContent = 'Le stock disponible pour « ' + product.name + ' » est de ' + available + '.';
       }
       stockNotice.hidden = !stockNotice.textContent;
     };
     select.addEventListener('change',updateStockPrice);
     select.addEventListener('change',updateStockNotice);
-    quantity.addEventListener('input',updateStockNotice);
+    quantity.addEventListener('input',() => {
+      updateStockNotice();
+      refreshConfirmationSummary();
+    });
     updateStockPrice();
     updateStockNotice();
     item.append(stockPrice,stockNotice,actions);
@@ -464,7 +478,7 @@ function selectedIntentions() {
   return Array.from($('intentions').querySelectorAll('[data-intention-id]')).flatMap((item) => {
     const select = item.querySelector('select');
     const quantity = item.querySelector('input[type="number"]');
-    return !select.disabled && select.value && integer(quantity.value)
+    return !select.disabled && !quantity.disabled && select.value && integer(quantity.value)
       ? [{id:item.dataset.intentionId,sku:select.value,quantity:Number(quantity.value)}] : [];
   });
 }
@@ -535,7 +549,9 @@ async function startAudio() {
     $('compose-status').textContent = 'Microphone indisponible dans ce navigateur. Vous pouvez écrire votre commande.';
     return;
   }
-  const active = {chunks:[]};
+  const maxSeconds = state.transcription_max_seconds || 300;
+  const startingText = $('message').value;
+  const active = {chunks:[], startingText, lastText:startingText, language:voiceLanguage};
   recording = active;
   renderAudio();
   try {
@@ -548,7 +564,13 @@ async function startAudio() {
     active.stream = stream;
     const recorder = new MediaRecorder(stream,{audioBitsPerSecond:64000});
     active.recorder = recorder;
-    recorder.ondataavailable = (event) => { if (event.data.size) active.chunks.push(event.data); };
+    recorder.ondataavailable = (event) => {
+      if (recording !== active || !event.data.size) return;
+      active.chunks.push(event.data);
+      if (state?.transcription_ready && state.transcription_provider !== 'chirp3' && recorder.state === 'recording' && !transcription) {
+        transcribeAudio(active,new Blob(active.chunks,{type:recorder.mimeType}));
+      }
+    };
     recorder.onerror = () => {
       if (recording === active) stopAudio();
       $('compose-status').textContent = 'Enregistrement interrompu. Réessayez ou écrivez votre commande.';
@@ -559,17 +581,21 @@ async function startAudio() {
       if (recording !== active) return;
       recording = null;
       const blob = new Blob(active.chunks,{type:recorder.mimeType});
-      if (blob.size) clip = {blob,url:URL.createObjectURL(blob),seconds:active.seconds};
+      if (blob.size) {
+        Object.assign(active,{blob,url:URL.createObjectURL(blob),finalPending:Boolean(state?.transcription_ready)});
+        clip = active;
+        if (!transcription && active.finalPending) transcribeAudio(active,blob,true);
+      }
       renderAudio();
     };
     active.started = performance.now();
     active.seconds = 1;
-    recorder.start();
+    recorder.start(3000);
     renderAudio();
     active.timer = setInterval(() => {
-      active.seconds = Math.min(300,Math.max(1,Math.floor((performance.now()-active.started)/1000)));
+      active.seconds = Math.min(maxSeconds,Math.max(1,Math.floor((performance.now()-active.started)/1000)));
       $('recording-time').textContent = duration(active.seconds);
-      if (active.seconds === 300) finishAudio();
+      if (active.seconds === maxSeconds) finishAudio();
     },250);
   } catch (error) {
     if (recording !== active) return;
@@ -579,40 +605,56 @@ async function startAudio() {
 }
 
 function finishAudio() {
-  if (recording?.recorder?.state !== 'recording') return;
-  clearInterval(recording.timer);
-  recording.recorder.stop();
-  recording.stream.getTracks().forEach((track) => track.stop());
+  const active = recording;
+  if (active?.recorder?.state !== 'recording') return;
+  clearInterval(active.timer);
+  active.recorder.stop();
+  active.stream.getTracks().forEach((track) => track.stop());
 }
 
-async function transcribeClip() {
-  const active = clip;
-  if (!active || transcription || !state?.transcription_ready) return;
+async function transcribeAudio(active, blob, final = false) {
+  if (transcription || !state?.transcription_ready) return;
+  if (final) active.finalPending = false;
   const controller = new AbortController();
+  const timeout = state.transcription_provider === 'chirp3'
+    ? setTimeout(() => controller.abort(new Error('La transcription prend trop de temps. Réessayez.')), 30000)
+    : null;
   transcription = controller;
+  if (final) $('compose-status').textContent = 'Transcription en cours…';
   renderAudio();
-  $('compose-status').textContent = 'Transcription locale en cours…';
   try {
-    const response = await fetch('/api/transcribe',{
-      method:'POST', headers:{'Content-Type':active.blob.type,'X-Express-Conversation':conversationId},
-      body:active.blob, signal:controller.signal
+    const response = await fetch('/api/transcribe?'+new URLSearchParams({language:active.language}),{
+      method:'POST', headers:{'Content-Type':blob.type,'X-Express-Conversation':conversationId},
+      body:blob, signal:controller.signal
     });
     const data = await response.json();
     if (!response.ok) throw new Error(data.error);
-    if (clip !== active) return;
+    if (recording !== active && clip !== active) return;
     const field = $('message');
-    field.value = [field.value,data.text].filter(Boolean).join('\n');
-    active.attached = true;
-    resizeMessage();
-    $('compose-status').textContent = 'Relisez et corrigez la transcription, puis envoyez votre message.';
-    field.focus();
+    const text = data.text?.trim();
+    if (!text) throw new Error('Aucune parole reconnue.');
+    if (!field.value.trim() || field.value === active.lastText) {
+      if (!field.value.trim()) active.startingText = '';
+      field.value = [active.startingText,text].filter(Boolean).join('\n');
+      active.lastText = field.value;
+      active.pendingText = '';
+      if (final) {
+        active.attached = true;
+        $('compose-status').textContent = 'Relisez et corrigez la transcription, puis envoyez votre message.';
+      }
+    } else if (final) {
+      active.pendingText = text;
+      $('compose-status').textContent = 'Votre saisie a été conservée. Vous pouvez insérer la transcription.';
+    }
   } catch (error) {
-    if (error.name !== 'AbortError') {
+    if (final && error.name !== 'AbortError' && clip === active) {
       $('compose-status').textContent = error.message + ' Vous pouvez saisir la transcription ici.';
     }
   } finally {
+    clearTimeout(timeout);
     if (transcription === controller) transcription = null;
     renderAudio();
+    if (clip === active && active.finalPending) transcribeAudio(active,active.blob,true);
   }
 }
 
@@ -622,24 +664,48 @@ function renderAudio() {
   target.replaceChildren();
   target.hidden = !recording && !clip;
   $('record').disabled = Boolean(recording || clip);
+  resizeMessage();
   if (recording) {
     const status = make('span',recording.recorder ? '● Enregistrement' : 'Autorisation du microphone…');
     status.setAttribute('role','status');
     const time = make('span',duration(recording.seconds || 0));
     time.id = 'recording-time';
     target.append(status,time);
-    if (recording.recorder) target.append(button('Arrêter',finishAudio));
+    if (recording.recorder) {
+      if (state?.transcription_ready) target.append(make('small',state.transcription_provider === 'chirp3'
+        ? 'Transcription après l’arrêt · 60 secondes maximum.' : 'Le texte apparaît par étapes.'));
+      target.append(button('Arrêter',finishAudio));
+    }
     target.append(button('Annuler',stopAudio,'subtle'));
   } else if (clip) {
     target.append(audioPlayer(clip.url),make('span',duration(clip.seconds)));
+    if (state?.transcription_ready) {
+      const audio = clip;
+      const language = make('select');
+      language.setAttribute('aria-label','Langue de transcription');
+      language.append(new Option('Darija','ar'),new Option('Français','fr'));
+      language.value = clip.language || 'ar';
+      language.disabled = Boolean(transcription);
+      language.addEventListener('change',() => { voiceLanguage = audio.language = language.value; });
+      const transcribe = button(clip.attached ? 'Retranscrire' : 'Transcrire',() => transcribeAudio(audio,audio.blob,true));
+      transcribe.disabled = Boolean(transcription);
+      target.append(language,transcribe);
+    }
+    if (clip.pendingText) {
+      target.append(button('Insérer la transcription',() => {
+        const field = $('message');
+        clip.startingText = field.value;
+        field.value = [field.value,clip.pendingText].filter(Boolean).join('\n');
+        clip.lastText = field.value;
+        clip.pendingText = '';
+        clip.attached = true;
+        $('compose-status').textContent = 'Relisez et corrigez la transcription, puis envoyez votre message.';
+        renderAudio();
+        field.focus();
+      },'subtle'));
+    }
     if (!clip.attached) {
-      if (state?.transcription_ready) {
-        const transcribe = button('Transcrire',transcribeClip);
-        transcribe.disabled = Boolean(transcription);
-        target.append(transcribe);
-      } else {
-        target.append(make('small','Saisissez le texte pour envoyer votre commande avec l’enregistrement.'));
-      }
+      if (!state?.transcription_ready) target.append(make('small','Saisissez le texte pour envoyer votre commande avec l’enregistrement.'));
       target.append(button('Saisir le texte',() => {
         clip.attached = true;
         renderAudio();
@@ -668,8 +734,8 @@ document.addEventListener('DOMContentLoaded',() => {
       $('composer').requestSubmit();
     }
   });
-  $('record').addEventListener('click',startAudio);
-  $('dictate').addEventListener('click',startAudio);
+  $('record').addEventListener('click',() => startAudio());
+  $('dictate').addEventListener('click',() => startAudio());
   $('toggle-sidebar').addEventListener('click',() => {
     const mobile = matchMedia('(max-width: 900px)').matches;
     const expanded = mobile ? $('sidebar').classList.toggle('sidebar-open') :
@@ -696,7 +762,9 @@ document.addEventListener('DOMContentLoaded',() => {
       button('Favoris',() => { $('dialog').close(); setView('favorites'); }));
     body.append(make('p','Les conversations sont enregistrées dans cette session locale de test.'));
     if (state?.voice_ordering_enabled) {
-      body.append(make('p',state.transcription_ready ? 'Transcription locale configurée.' : 'Transcription locale non configurée.'));
+      body.append(make('p',state.transcription_ready
+        ? (state.transcription_provider === 'chirp3' ? 'Google Chirp 3 configuré.' : 'Transcription locale configurée.')
+        : 'Transcription non configurée.'));
     }
     if (state?.usage_dashboard) {
       const link = make('a','Consulter le suivi des appels IA');
