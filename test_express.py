@@ -284,6 +284,19 @@ class CatalogueTest(unittest.TestCase):
         self.assertEqual('clarification', line['pending'])
         self.assertEqual(['630'], [product['sku'] for product in line['items']])
 
+    def test_voice_list_splits_when_some_products_need_close_matches(self):
+        from conversation import turn
+
+        state = {'cart': {}}
+        turn(self.index, state, '5 Lipikar gel lavant 3 Effaclar gel lavant 2 Cicaplast creme '
+             '5 Acniben mousse 3 huile Uriage lavante 500 ml')
+        rows = state['intentions']
+        self.assertEqual([5, 3, 2, 5, 3], [row['quantity'] for row in rows])
+        self.assertEqual(['108336'], rows[-1]['skus'])
+        for row in rows[1:3]:
+            self.assertGreater(len(row['skus']), 1)
+            self.assertTrue(row['review_required'])
+
     def test_voice_splits_list_with_missing_first_quantity(self):
         lines = self.index.interpret(
             'Lipikar gel lavant 400 ml 2 ecran Vichy onctueuse 5 Acniben mousse'

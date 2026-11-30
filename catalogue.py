@@ -281,6 +281,13 @@ class Search:
             if rating_match['items']:
                 return rating_match['items']
 
+        # Customers often call Cicaplast's B5 balm a cream.
+        if {'cicaplast', 'creme'} <= set(normalize(query).split()):
+            balm = re.sub(r'\bcr[eèé]me\b', 'baume', query, flags=re.I)
+            items = self.find(balm, limit=5, allow_sku=False, recover=False)['items']
+            if items:
+                return items
+
         terms = set(normalize(query).split())
         required = {term for term in terms if NUMBER.match(term) or re.match(r'spf\d', term)}
         # Keep the explicit format and require multiple shared name words.
@@ -373,7 +380,8 @@ class Search:
     def split_counted_products(self, query):
         """Split adjacent quantity–product pairs when the catalogue supports every line."""
         if (len(query) > 240
-                or language.pending_reason(query) or re.search(r'\s[+−-]\s+\d', query)):
+                or language.pending_reason(query) or re.search(r'\s[+−-]\s+\d', query)
+                or any(role['role'] == 'discount' for role in language.numeric_roles(query))):
             return []
         starts = [0, *(match.start() for match in re.finditer(r'(?<=\s)\d{1,4}\s+(?=\D)', query))]
         if len(starts) < 2:
@@ -392,8 +400,11 @@ class Search:
                 count, product, layout = language.quantity_and_product(part)
                 counted = layout == 'prefix' and count
                 initial_name = start == 0 and layout is None and len(normalize(product).split()) >= 2
-                if (counted or initial_name) and self.find(
-                        self.product_query(product), limit=1, allow_sku=False, recover=False)['total']:
+                if not (counted or initial_name):
+                    continue
+                name = self.product_query(product)
+                if (self.find(name, limit=1, allow_sku=False, recover=False)['total']
+                        or self.closest_order_products(name)):
                     paths[start] = [part, *paths[end]]
                     break
         return paths.get(0, [])
