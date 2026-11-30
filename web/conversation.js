@@ -534,6 +534,7 @@ function stopAudio() {
     const active = recording;
     recording = null;
     clearInterval(active.timer);
+    clearTimeout(active.stopTimer);
     if (active.recorder?.state === 'recording') active.recorder.stop();
     active.stream?.getTracks().forEach((track) => track.stop());
   }
@@ -577,20 +578,24 @@ async function startAudio() {
     };
     recorder.onstop = () => {
       clearInterval(active.timer);
+      clearTimeout(active.stopTimer);
       stream.getTracks().forEach((track) => track.stop());
       if (recording !== active) return;
       recording = null;
-      const blob = new Blob(active.chunks,{type:recorder.mimeType});
+      const blob = new Blob(active.chunks,{type:recorder.mimeType || active.chunks[0]?.type});
       if (blob.size) {
         Object.assign(active,{blob,url:URL.createObjectURL(blob),finalPending:Boolean(state?.transcription_ready)});
         clip = active;
         if (!transcription && active.finalPending) transcribeAudio(active,blob,true);
+      } else {
+        $('compose-status').textContent = 'Aucun son enregistré. Réessayez en parlant avant d’arrêter.';
       }
       renderAudio();
     };
     active.started = performance.now();
     active.seconds = 1;
-    recorder.start(3000);
+    if (state.transcription_ready && state.transcription_provider !== 'chirp3') recorder.start(3000);
+    else recorder.start();
     renderAudio();
     active.timer = setInterval(() => {
       active.seconds = Math.min(maxSeconds,Math.max(1,Math.floor((performance.now()-active.started)/1000)));
@@ -608,8 +613,20 @@ function finishAudio() {
   const active = recording;
   if (active?.recorder?.state !== 'recording') return;
   clearInterval(active.timer);
-  active.recorder.stop();
-  active.stream.getTracks().forEach((track) => track.stop());
+  active.finishing = true;
+  $('compose-status').textContent = 'Préparation de l’audio…';
+  active.stopTimer = setTimeout(() => {
+    if (recording !== active) return;
+    stopAudio();
+    $('compose-status').textContent = 'L’enregistrement ne s’est pas terminé. Réessayez ou écrivez votre commande.';
+  },8000);
+  renderAudio();
+  try {
+    active.recorder.stop();
+  } catch {
+    stopAudio();
+    $('compose-status').textContent = 'Impossible de terminer l’enregistrement. Réessayez.';
+  }
 }
 
 async function transcribeAudio(active, blob, final = false) {
@@ -666,15 +683,16 @@ function renderAudio() {
   $('record').disabled = Boolean(recording || clip);
   resizeMessage();
   if (recording) {
-    const status = make('span',recording.recorder ? '● Enregistrement' : 'Autorisation du microphone…');
+    const status = make('span',recording.finishing ? 'Arrêt en cours…' :
+      recording.recorder ? '● Enregistrement' : 'Autorisation du microphone…');
     status.setAttribute('role','status');
     const time = make('span',duration(recording.seconds || 0));
     time.id = 'recording-time';
     target.append(status,time);
     if (recording.recorder) {
-      if (state?.transcription_ready) target.append(make('small',state.transcription_provider === 'chirp3'
+      if (!recording.finishing && state?.transcription_ready) target.append(make('small',state.transcription_provider === 'chirp3'
         ? 'Transcription après l’arrêt · 60 secondes maximum.' : 'Le texte apparaît par étapes.'));
-      target.append(button('Arrêter',finishAudio));
+      if (!recording.finishing) target.append(button('Arrêter',finishAudio));
     }
     target.append(button('Annuler',stopAudio,'subtle'));
   } else if (clip) {
