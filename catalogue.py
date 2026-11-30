@@ -372,7 +372,8 @@ class Search:
 
     def split_counted_products(self, query):
         """Split adjacent quantity–product pairs when the catalogue supports every line."""
-        if len(query) > 240 or not re.match(r'^\d{1,4}\s+\D', query) or language.pending_reason(query):
+        if (len(query) > 240 or not re.match(r'^\d{1,4}\s+\D', query)
+                or language.pending_reason(query) or re.search(r'\s[+−-]\s+\d', query)):
             return []
         starts = [0, *(match.start() for match in re.finditer(r'(?<=\s)\d{1,4}\s+(?=\D)', query))]
         if len(starts) < 2:
