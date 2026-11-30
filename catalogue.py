@@ -372,14 +372,14 @@ class Search:
 
     def split_counted_products(self, query):
         """Split adjacent quantity–product pairs when the catalogue supports every line."""
-        if (len(query) > 240 or not re.match(r'^\d{1,4}\s+\D', query)
+        if (len(query) > 240
                 or language.pending_reason(query) or re.search(r'\s[+−-]\s+\d', query)):
             return []
         starts = [0, *(match.start() for match in re.finditer(r'(?<=\s)\d{1,4}\s+(?=\D)', query))]
         if len(starts) < 2:
             return []
         _, product, layout = language.quantity_and_product(query)
-        if layout != 'prefix' or self.find(self.product_query(product), limit=1,
+        if layout not in (None, 'prefix') or self.find(self.product_query(product), limit=1,
                                           allow_sku=False, recover=False)['total']:
             return []
         ends = [*starts[1:], len(query)]
@@ -390,8 +390,10 @@ class Search:
                     continue
                 part = query[start:end].strip()
                 count, product, layout = language.quantity_and_product(part)
-                if (layout == 'prefix' and count and self.find(self.product_query(product),
-                                                               limit=1, allow_sku=False, recover=False)['total']):
+                counted = layout == 'prefix' and count
+                initial_name = start == 0 and layout is None and len(normalize(product).split()) >= 2
+                if (counted or initial_name) and self.find(
+                        self.product_query(product), limit=1, allow_sku=False, recover=False)['total']:
                     paths[start] = [part, *paths[end]]
                     break
         return paths.get(0, [])
@@ -400,9 +402,12 @@ class Search:
         each = language.EACH_PREFIX.fullmatch(language.LEAD.sub('', language.normalize_input(value).strip()))
         shared_quantity = language.amount(each[1]) if each else None
         fragments = []
+        uncounted_starts = set()
         for original, query in language.fragments(each[2] if each else value):
             parts = self.split_counted_products(query) if not each else []
             if parts:
+                if language.quantity_and_product(parts[0])[2] is None:
+                    uncounted_starts.add(len(fragments))
                 fragments.extend((part, part) for part in parts)
             else:
                 fragments.append((original, query))
@@ -414,7 +419,7 @@ class Search:
             raise ValueError('Order exceeds line limits')
         draft = DraftState(normalize)
         result = draft.rows
-        for original, query in fragments:
+        for position, (original, query) in enumerate(fragments):
             query = language.DECORATION.sub('', query)
             pending = language.pending_reason(query)
             operation = contextual_operation(query, original) if pending is None else None
@@ -615,6 +620,8 @@ class Search:
             if (quantity is None and not pending and match['total']
                     and re.match(language.TRANSCRIBED_REQUEST + r'\s', original, re.I)):
                 pending = 'clarification'
+            if position in uncounted_starts and quantity is None:
+                pending = pending or 'clarification'
             if pending in {'information','exclusion'}:
                 quantity = None
             draft.append({'original':original, 'query':product, 'quantity':quantity,

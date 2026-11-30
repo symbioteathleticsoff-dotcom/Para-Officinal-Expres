@@ -284,6 +284,14 @@ class CatalogueTest(unittest.TestCase):
         self.assertEqual('clarification', line['pending'])
         self.assertEqual(['630'], [product['sku'] for product in line['items']])
 
+    def test_voice_splits_list_with_missing_first_quantity(self):
+        lines = self.index.interpret(
+            'Lipikar gel lavant 400 ml 2 ecran Vichy onctueuse 5 Acniben mousse'
+        )
+        self.assertEqual([None, 2, 5], [line['quantity'] for line in lines])
+        self.assertEqual('clarification', lines[0]['pending'])
+        self.assertTrue(all(line['total'] == 1 for line in lines))
+
     def test_voice_splits_adjacent_counted_products_without_commas(self):
         lines = self.index.interpret(
             '3 gel Lipikar 400 ml 5 savon Novobac 2 ecran onctueuse'
