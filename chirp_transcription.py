@@ -53,32 +53,11 @@ class ChirpTranscriber:
                 if not self.token:
                     raise RuntimeError('Identifiants Google indisponibles. Réessayez.')
                 self.token_cached_until = monotonic() + 300
-            body = {
-                'config': {
-                    'explicitDecodingConfig': {
-                        'encoding': 'LINEAR16', 'sampleRateHertz': 16000, 'audioChannelCount': 1,
-                    },
-                    'languageCodes': [self.LANGUAGES[language]],
-                    'model': 'chirp_3',
-                    'adaptation': {'phraseSets': [{'inlinePhraseSet': {
-                        'phrases': [{'value': phrase} for phrase in self.PHRASES],
-                    }}]},
+            return self.recognize(pcm, language, self.token, {
+                'explicitDecodingConfig': {
+                    'encoding': 'LINEAR16', 'sampleRateHertz': 16000, 'audioChannelCount': 1,
                 },
-                'content': b64encode(pcm).decode('ascii'),
-            }
-            request = Request(
-                f'https://eu-speech.googleapis.com/v2/projects/{self.project}/locations/eu/recognizers/_:recognize',
-                json.dumps(body).encode(),
-                {'Authorization': f'Bearer {self.token}', 'X-Goog-User-Project': self.project,
-                 'Content-Type': 'application/json'},
-            )
-            with urlopen(request, timeout=15) as response:
-                result = json.load(response)
-            text = ' '.join(segment['alternatives'][0]['transcript'].strip()
-                            for segment in result.get('results', []) if segment.get('alternatives'))
-            if not text.strip():
-                raise RuntimeError('Aucune parole reconnue.')
-            return text.strip()
+            })
         except HTTPError as error:
             if error.code == 401:
                 self.token_cached_until = 0
@@ -87,5 +66,66 @@ class ChirpTranscriber:
             raise RuntimeError('La transcription prend trop de temps. Réessayez.') from error
         except (OSError, subprocess.SubprocessError, ValueError) as error:
             raise RuntimeError('Chirp 3 indisponible. Vérifiez les identifiants Google et réessayez.') from error
+        finally:
+            self.lock.release()
+
+
+    def recognize(self, audio, language, token, decoding):
+        body = {
+            'config': {
+                **decoding,
+                'languageCodes': [self.LANGUAGES[language]],
+                'model': 'chirp_3',
+                'adaptation': {'phraseSets': [{'inlinePhraseSet': {
+                    'phrases': [{'value': phrase} for phrase in self.PHRASES],
+                }}]},
+            },
+            'content': b64encode(audio).decode('ascii'),
+        }
+        request = Request(
+            f'https://eu-speech.googleapis.com/v2/projects/{self.project}/locations/eu/recognizers/_:recognize',
+            json.dumps(body).encode(),
+            {'Authorization': f'Bearer {token}', 'X-Goog-User-Project': self.project,
+             'Content-Type': 'application/json'},
+        )
+        with urlopen(request, timeout=15) as response:
+            result = json.load(response)
+        text = ' '.join(segment['alternatives'][0]['transcript'].strip()
+                        for segment in result.get('results', []) if segment.get('alternatives'))
+        if not text:
+            raise RuntimeError('Aucune parole reconnue.')
+        return text
+
+
+class HostedChirpTranscriber(ChirpTranscriber):
+    MAX_BYTES = 1_000_000
+
+    def __init__(self, project, credentials):
+        super().__init__(project)
+        self.credentials = credentials
+
+    @property
+    def ready(self):
+        return bool(re.fullmatch('[a-z][a-z0-9-]{4,28}[a-z0-9]', self.project) and self.credentials)
+
+    def transcribe(self, audio, mime, language='ar'):
+        from google.auth.exceptions import GoogleAuthError
+        from google.auth.transport.requests import Request as AuthRequest
+
+        if not self.lock.acquire(blocking=False):
+            raise RuntimeError('Une transcription est en cours. Réessayez dans un instant.')
+        try:
+            if not self.credentials.valid:
+                request = AuthRequest()
+                self.credentials.refresh(lambda *args, **kwargs: request(*args, **{**kwargs, 'timeout': 8}))
+            return self.recognize(audio, language, self.credentials.token, {'autoDecodingConfig': {}})
+        except HTTPError as error:
+            if error.code == 401:
+                self.credentials.token = None
+            raise RuntimeError('La transcription est momentanément indisponible. Réessayez.') from error
+        except TimeoutError as error:
+            raise RuntimeError('La transcription prend trop de temps. Réessayez.') from error
+        except (OSError, ValueError, GoogleAuthError) as error:
+            raise RuntimeError('La transcription est momentanément indisponible. Réessayez.') from error
         finally:
             self.lock.release()

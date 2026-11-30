@@ -15,7 +15,7 @@ from visual_catalogue import title_hash
 
 
 ROUTES = frozenset({'workspace', 'search', 'conversations', 'message',
-                    'interpret', 'intentions', 'confirm'})
+                    'interpret', 'intentions', 'confirm', 'transcribe'})
 
 
 @lru_cache(maxsize=1)
@@ -28,6 +28,26 @@ def hosted_server():
         raise RuntimeError('The test catalogue is empty')
     state = SimpleNamespace()
     configure_server(state, index, ProviderConfig('deterministic'))
+    project = os.getenv('EXPRESS_HOSTED_CHIRP_PROJECT')
+    credentials_json = os.getenv('EXPRESS_HOSTED_CHIRP_CREDENTIALS')
+    if project and credentials_json:
+        from google.auth.exceptions import GoogleAuthError
+        from google.oauth2.service_account import Credentials
+        from chirp_transcription import HostedChirpTranscriber
+
+        try:
+            info = json.loads(credentials_json)
+            if (isinstance(info, dict) and info.get('type') == 'service_account'
+                    and info.get('project_id') == project
+                    and info.get('token_uri') == 'https://oauth2.googleapis.com/token'):
+                credentials = Credentials.from_service_account_info(
+                    info, scopes=['https://www.googleapis.com/auth/cloud-platform'],
+                )
+                state.transcriber = HostedChirpTranscriber(project, credentials)
+                state.transcription_provider = 'chirp3'
+        except (GoogleAuthError, TypeError, ValueError):
+            pass
+
     manifest = ROOT / 'preview-photos.json'
     if manifest.is_file():
         state.photo_by_sku = {

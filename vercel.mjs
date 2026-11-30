@@ -6,7 +6,7 @@ if (origin && (origin.protocol !== 'https:' || origin.username || origin.passwor
   throw new Error('EXPRESS_PREVIEW_API_ORIGIN must be an HTTPS origin.');
 }
 
-const orderRoutes = ['workspace', 'search', 'conversations', 'message', 'interpret', 'intentions', 'confirm'];
+const orderRoutes = ['workspace', 'search', 'conversations', 'message', 'interpret', 'intentions', 'confirm', 'transcribe'];
 
 export const config = {
   framework: null,

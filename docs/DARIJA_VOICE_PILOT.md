@@ -50,3 +50,9 @@ sh deployment/start-voice-pilot.sh
 ```
 
 The microphone starts recording directly after any browser permission prompt. Chirp 3 receives one request in the EU region after each recording stops, with a 60-second clip limit. It uses Moroccan Arabic for Darija, French for the alternate setting, and a small set of pharmacy phrase hints. Darija text uses the same Latin-letter conversion as the offline pilot. Restart without these settings to return to Whisper and its incremental transcription. Use the same clips to compare SKU, quantity, clarification, and latency.
+
+## Hosted simulator transcription
+
+The hosted simulator can use Chirp 3 in the EU region with a dedicated Google Cloud test project. Enable Speech-to-Text V2 and grant a dedicated service account permission to recognize speech. Set `EXPRESS_HOSTED_CHIRP_PROJECT` to that project ID and store the service-account JSON as the sensitive, server-only Vercel environment variable `EXPRESS_HOSTED_CHIRP_CREDENTIALS`. Deploy with those variables available at runtime.
+
+The hosted route sends audio to Google only after recording stops. The simulator accepts recordings up to 60 seconds and 1 MB, and presents editable transcription before the customer sends the message. Voice transcription uses its own cloud identity. Order processing remains simulated.
