@@ -370,10 +370,41 @@ class Search:
                 scored.append((score,sku))
         return [sku for _,sku in sorted(scored,key=lambda result:(-result[0],result[1]))]
 
+    def split_counted_products(self, query):
+        """Split adjacent quantity–product pairs when the catalogue supports every line."""
+        if len(query) > 240 or not re.match(r'^\d{1,4}\s+\D', query) or language.pending_reason(query):
+            return []
+        starts = [0, *(match.start() for match in re.finditer(r'(?<=\s)\d{1,4}\s+(?=\D)', query))]
+        if len(starts) < 2:
+            return []
+        _, product, layout = language.quantity_and_product(query)
+        if layout != 'prefix' or self.find(self.product_query(product), limit=1,
+                                          allow_sku=False, recover=False)['total']:
+            return []
+        ends = [*starts[1:], len(query)]
+        paths = {len(query): []}
+        for start in reversed(starts):
+            for end in reversed(ends):
+                if end <= start or end not in paths or (start == 0 and end == len(query)):
+                    continue
+                part = query[start:end].strip()
+                count, product, layout = language.quantity_and_product(part)
+                if (layout == 'prefix' and count and self.find(self.product_query(product),
+                                                               limit=1, allow_sku=False, recover=False)['total']):
+                    paths[start] = [part, *paths[end]]
+                    break
+        return paths.get(0, [])
+
     def interpret(self, value, learned_resolver=None):
         each = language.EACH_PREFIX.fullmatch(language.LEAD.sub('', language.normalize_input(value).strip()))
         shared_quantity = language.amount(each[1]) if each else None
-        fragments = list(language.fragments(each[2] if each else value))
+        fragments = []
+        for original, query in language.fragments(each[2] if each else value):
+            parts = self.split_counted_products(query) if not each else []
+            if parts:
+                fragments.extend((part, part) for part in parts)
+            else:
+                fragments.append((original, query))
         # Apply a shared count only to an explicitly scoped plain list.
         if each and any(language.quantity_and_product(query)[2] or language.pending_reason(query)
                         or contextual_operation(query, original) for original, query in fragments):

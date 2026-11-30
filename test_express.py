@@ -284,6 +284,14 @@ class CatalogueTest(unittest.TestCase):
         self.assertEqual('clarification', line['pending'])
         self.assertEqual(['630'], [product['sku'] for product in line['items']])
 
+    def test_voice_splits_adjacent_counted_products_without_commas(self):
+        lines = self.index.interpret(
+            '3 gel Lipikar 400 ml 5 savon Novobac 2 ecran onctueuse'
+        )
+        self.assertEqual([(3, ['1209']), (5, ['2102']), (2, ['115743'])],
+                         [(line['quantity'], [item['sku'] for item in line['items']])
+                          for line in lines])
+
     def test_darija_voice_splits_repeated_order_intent(self):
         from transcription import normalize_voice_transcript
 
